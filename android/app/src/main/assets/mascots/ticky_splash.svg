@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" fill="none">
+  <!-- Sparkle & coin doodles -->
+  <path d="M36 48 L41 36 L46 48 L58 53 L46 58 L41 70 L36 58 L24 53 Z" fill="#FFD166" stroke="#1F1D2B" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="184" cy="64" r="14" fill="#FFD166" stroke="#1F1D2B" stroke-width="2.5"/>
+  <text x="184" y="69" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="14" fill="#1F1D2B">$</text>
+  <path d="M174 154 L178 146 L182 154 L190 158 L182 162 L178 170 L174 162 L166 158 Z" fill="#06D6A0" stroke="#1F1D2B" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Shadow -->
+  <ellipse cx="110" cy="196" rx="46" ry="10" fill="#1F1D2B" opacity="0.14"/>
+  <!-- Legs & sneakers -->
+  <path d="M90 164 L84 186" stroke="#1F1D2B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M130 164 L136 186" stroke="#1F1D2B" stroke-width="5" stroke-linecap="round"/>
+  <rect x="66" y="182" width="26" height="13" rx="6.5" fill="#EF476F" stroke="#1F1D2B" stroke-width="2.5"/>
+  <rect x="128" y="182" width="26" height="13" rx="6.5" fill="#EF476F" stroke="#1F1D2B" stroke-width="2.5"/>
+  <!-- Waving left arm & right arm -->
+  <path d="M58 112 Q32 94 34 72" stroke="#1F1D2B" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <circle cx="34" cy="70" r="10" fill="#FFFDF7" stroke="#1F1D2B" stroke-width="2.5"/>
+  <path d="M162 116 Q184 128 178 142" stroke="#1F1D2B" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <circle cx="178" cy="144" r="10" fill="#FFFDF7" stroke="#1F1D2B" stroke-width="2.5"/>
+  <!-- Pocket-watch crown -->
+  <rect x="101" y="34" width="18" height="16" rx="4" fill="#FF9F1C" stroke="#1F1D2B" stroke-width="2.5"/>
+  <circle cx="110" cy="27" r="10" fill="none" stroke="#1F1D2B" stroke-width="3.5"/>
+  <!-- Watch bezel -->
+  <circle cx="110" cy="112" r="58" fill="#FFD166" stroke="#1F1D2B" stroke-width="3.5"/>
+  <!-- Dial face -->
+  <circle cx="110" cy="112" r="46" fill="#FFFDF7" stroke="#1F1D2B" stroke-width="2.5"/>
+  <!-- Clock tick marks -->
+  <line x1="110" y1="72" x2="110" y2="79" stroke="#1F1D2B" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="110" y1="145" x2="110" y2="152" stroke="#1F1D2B" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="70" y1="112" x2="77" y2="112" stroke="#1F1D2B" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="143" y1="112" x2="150" y2="112" stroke="#1F1D2B" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Eyes & rosy cheeks -->
+  <circle cx="94" cy="105" r="5.5" fill="#1F1D2B"/>
+  <circle cx="96" cy="103" r="1.8" fill="#FFFDF7"/>
+  <circle cx="126" cy="105" r="5.5" fill="#1F1D2B"/>
+  <circle cx="128" cy="103" r="1.8" fill="#FFFDF7"/>
+  <ellipse cx="83" cy="116" rx="6" ry="3.5" fill="#EF476F" opacity="0.45"/>
+  <ellipse cx="137" cy="116" rx="6" ry="3.5" fill="#EF476F" opacity="0.45"/>
+  <!-- Happy smile -->
+  <path d="M97 121 Q110 135 123 121" stroke="#1F1D2B" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <!-- Subtle clock hands -->
+  <line x1="110" y1="112" x2="110" y2="88" stroke="#FF9F1C" stroke-width="3" stroke-linecap="round"/>
+  <line x1="110" y1="112" x2="128" y2="100" stroke="#06D6A0" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="110" cy="112" r="3.5" fill="#1F1D2B"/>
+</svg>

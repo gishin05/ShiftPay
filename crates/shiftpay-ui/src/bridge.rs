@@ -1,0 +1,118 @@
+use js_sys::{Date, Function, Reflect};
+use shiftpay_application::memory_repos::InMemoryRepositories;
+use shiftpay_application::AppService;
+use shiftpay_ipc::{IpcRequest, IpcResponse, ThemeDto};
+use wasm_bindgen::prelude::*;
+
+const LOCAL_STORAGE_KEY: &str = "shiftpay_preview_snapshot_v1";
+
+pub fn local_tz_offset_mins() -> i32 {
+    // JS getTimezoneOffset() returns UTC - local in minutes (e.g. -480 for UTC+8).
+    // Negate to get local - UTC (+480 for UTC+8).
+    let d = Date::new_0();
+    -(d.get_timezone_offset() as i32)
+}
+
+pub fn format_hms(total_secs: i64) -> String {
+    let s = total_secs.max(0);
+    let hrs = s / 3600;
+    let mins = (s % 3600) / 60;
+    let secs = s % 60;
+    format!("{hrs:02}:{mins:02}:{secs:02}")
+}
+
+pub fn format_hours_mins(total_secs: i64) -> String {
+    let s = total_secs.max(0);
+    let hrs = s / 3600;
+    let mins = (s % 3600) / 60;
+    format!("{hrs}h {mins:02}m")
+}
+
+pub fn apply_theme_to_dom(theme: ThemeDto) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(doc) = window.document() else {
+        return;
+    };
+    let Some(root) = doc.document_element() else {
+        return;
+    };
+
+    let resolved = match theme {
+        ThemeDto::Light => "light",
+        ThemeDto::Dark => "dark",
+        ThemeDto::System => {
+            let prefers_dark = window
+                .match_media("(prefers-color-scheme: dark)")
+                .ok()
+                .flatten()
+                .map(|m| m.matches())
+                .unwrap_or(false);
+            if prefers_dark {
+                "dark"
+            } else {
+                "light"
+            }
+        }
+    };
+
+    let _ = root.set_attribute("data-theme", resolved);
+}
+
+/// Dispatches an IPC request to the Android JNI bridge if present,
+/// otherwise executes the exact same Rust `AppService` in WASM with `localStorage`.
+pub fn dispatch_ipc(req: &IpcRequest) -> IpcResponse {
+    let req_json = match serde_json::to_string(req) {
+        Ok(j) => j,
+        Err(e) => {
+            return IpcResponse::Error {
+                message: format!("Failed to serialize request: {e}"),
+            }
+        }
+    };
+
+    if let Some(resp_json) = try_android_bridge(&req_json) {
+        return serde_json::from_str::<IpcResponse>(&resp_json).unwrap_or_else(|e| {
+            IpcResponse::Error {
+                message: format!("Invalid bridge response: {e}"),
+            }
+        });
+    }
+
+    dispatch_wasm_preview(req)
+}
+
+fn try_android_bridge(req_json: &str) -> Option<String> {
+    let window = web_sys::window()?;
+    let bridge = Reflect::get(&window, &JsValue::from_str("ShiftPayBridge")).ok()?;
+    if bridge.is_undefined() || bridge.is_null() {
+        return None;
+    }
+    let dispatch_fn = Reflect::get(&bridge, &JsValue::from_str("dispatch")).ok()?;
+    let func = dispatch_fn.dyn_into::<Function>().ok()?;
+    let res = func
+        .call1(&bridge, &JsValue::from_str(req_json))
+        .ok()?;
+    res.as_string()
+}
+
+fn dispatch_wasm_preview(req: &IpcRequest) -> IpcResponse {
+    let storage = web_sys::window().and_then(|w| w.local_storage().ok().flatten());
+    let repos = match storage
+        .as_ref()
+        .and_then(|s| s.get_item(LOCAL_STORAGE_KEY).ok().flatten())
+    {
+        Some(json) => InMemoryRepositories::from_json(&json),
+        None => InMemoryRepositories::new(),
+    };
+
+    let service = AppService::new(&repos, &repos, &repos, &repos);
+    let resp = service.dispatch(req.clone());
+
+    if let Some(storage) = storage {
+        let _ = storage.set_item(LOCAL_STORAGE_KEY, &repos.to_json());
+    }
+
+    resp
+}

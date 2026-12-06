@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/shiftpay-domain",
+    "crates/shiftpay-ipc",
+    "crates/shiftpay-application",
+    "crates/shiftpay-data",
+    "crates/shiftpay-jni",
+    "crates/shiftpay-ui",
+]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+rust_decimal = { version = "1.36", features = ["serde-with-str"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde", "wasmbind"] }
+uuid = { version = "1.11", features = ["v4", "js", "serde"] }
+thiserror = "2.0"
+rusqlite = { version = "0.32", features = ["bundled"] }
+jni = "0.21"
+dioxus = { version = "0.6", default-features = false, features = ["web", "macro", "html", "signals", "hooks", "launch", "mounted", "document"] }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Window", "Storage", "Document", "Element", "HtmlElement", "MediaQueryList", "Location", "console"] }
+js-sys = "0.3"
+log = "0.4"
+android_logger = "0.14"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

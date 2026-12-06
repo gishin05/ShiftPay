@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build & Publish ShiftPay APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 28.2 & Platform 36
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android,wasm32-unknown-unknown
+
+      - name: Install cargo-ndk and wasm-bindgen-cli
+        run: |
+          cargo install cargo-ndk --locked
+          WB_VER=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep version | head -n 1 | cut -d '"' -f 2)
+          cargo install wasm-bindgen-cli --version "$WB_VER" --locked
+
+      - name: Prepare Android signing keystore
+        run: |
+          mkdir -p android/keystore
+          if [ -n "${{ secrets.SIGNING_KEY }}" ]; then
+            echo "${{ secrets.SIGNING_KEY }}" | base64 -d > android/keystore/shiftpay-release.jks
+            echo "KEYSTORE_PATH=${{ github.workspace }}/android/keystore/shiftpay-release.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=${{ secrets.KEY_STORE_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=${{ secrets.ALIAS }}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore android/keystore/shiftpay-release.jks \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias shiftpay \
+              -storepass shiftpay_ci_release \
+              -keypass shiftpay_ci_release \
+              -dname "CN=ShiftPay, OU=Mobile, O=gishin05, L=Lopez, ST=Quezon, C=PH"
+            echo "KEYSTORE_PATH=${{ github.workspace }}/android/keystore/shiftpay-release.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=shiftpay_ci_release" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=shiftpay" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=shiftpay_ci_release" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build signed release APK
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/28.2.13676358
+        run: |
+          chmod +x scripts/build-release.sh
+          ./scripts/build-release.sh
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ShiftPay ${{ github.ref_name }}
+          files: dist/ShiftPay-*.apk
+          body: |
+            ## ShiftPay ${{ github.ref_name }}
+            Offline-first personal work-hour and earnings tracker built in Pure Rust for Android.
+
+            ### Highlights
+            - **Pure Rust Core**: `rust_decimal` monetary math, authoritative UTC timekeeping, and bundled SQLite (`V001`–`V002`).
+            - **Doodle UI**: Light ("Warm Sketchbook") & Dark ("Midnight Chalkboard") themes, original **Ticky** mascot SVGs, and custom vector icons.
+            - **Timekeeping Engine**: Live Clock In/Out, Break Timer (paid & unpaid), Regular/Overtime progress bar, overnight `(+1d)` shifts, manual past-shift logging, and attendance corrections with immutable rate snapshots.

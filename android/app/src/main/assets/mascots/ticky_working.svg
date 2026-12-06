@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" fill="none">
+  <ellipse cx="110" cy="196" rx="48" ry="9" fill="#1F1D2B" opacity="0.14"/>
+  <!-- Motion lines -->
+  <path d="M26 96 L44 96" stroke="#06D6A0" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M20 112 L40 112" stroke="#06D6A0" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M28 128 L44 128" stroke="#06D6A0" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Marching legs -->
+  <path d="M94 166 L80 186" stroke="#1F1D2B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M126 164 L142 182" stroke="#1F1D2B" stroke-width="5" stroke-linecap="round"/>
+  <rect x="64" y="182" width="26" height="12" rx="6" fill="#06D6A0" stroke="#1F1D2B" stroke-width="2.5"/>
+  <rect x="132" y="178" width="26" height="12" rx="6" fill="#06D6A0" stroke="#1F1D2B" stroke-width="2.5"/>
+  <!-- Pumping arms -->
+  <path d="M56 116 L40 128 L52 138" stroke="#1F1D2B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="54" cy="138" r="9" fill="#FFFDF7" stroke="#1F1D2B" stroke-width="2.5"/>
+  <path d="M164 116 L180 100" stroke="#1F1D2B" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="182" cy="98" r="9" fill="#FFFDF7" stroke="#1F1D2B" stroke-width="2.5"/>
+  <!-- Watch body -->
+  <circle cx="110" cy="114" r="56" fill="#FFD166" stroke="#1F1D2B" stroke-width="3.5"/>
+  <circle cx="110" cy="114" r="44" fill="#FFFDF7" stroke="#1F1D2B" stroke-width="2.5"/>
+  <!-- Visor cap -->
+  <path d="M68 78 Q110 46 152 78 Z" fill="#06D6A0" stroke="#1F1D2B" stroke-width="3"/>
+  <path d="M110 74 L172 78 Q168 88 128 84 Z" fill="#1F1D2B"/>
+  <!-- Determined happy eyes -->
+  <circle cx="95" cy="108" r="5" fill="#1F1D2B"/>
+  <circle cx="127" cy="108" r="5" fill="#1F1D2B"/>
+  <path d="M99 124 Q111 135 123 124" stroke="#1F1D2B" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <line x1="110" y1="114" x2="110" y2="90" stroke="#EF476F" stroke-width="3" stroke-linecap="round"/>
+  <line x1="110" y1="114" x2="132" y2="114" stroke="#1F1D2B" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="110" cy="114" r="3.5" fill="#1F1D2B"/>
+</svg>

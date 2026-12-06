@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ShiftPay — Work Hours & Pay, Drawn Simple</title>
+  <link rel="stylesheet" href="styles/doodle.css" />
+</head>
+<body>
+  <div id="main"></div>
+  <script type="module">
+    import init from "./pkg/shiftpay_ui.js";
+    init().catch((err) => {
+      console.error("ShiftPay WASM boot failed:", err);
+      const root = document.getElementById("main");
+      if (root) {
+        root.innerHTML = `<div style="padding:24px;font-family:sans-serif;">Failed to boot ShiftPay UI: ${String(err)}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>

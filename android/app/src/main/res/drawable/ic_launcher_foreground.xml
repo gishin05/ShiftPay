@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crown -->
+    <path
+        android:fillColor="#FF9F1C"
+        android:strokeColor="#1F1D2B"
+        android:strokeWidth="2.5"
+        android:pathData="M49,21h10v7h-10z" />
+    <!-- Watch bezel -->
+    <path
+        android:fillColor="#FFF8E6"
+        android:strokeColor="#1F1D2B"
+        android:strokeWidth="3.5"
+        android:pathData="M54,28a27,27 0 1,0 0,54a27,27 0 1,0 0,-54z" />
+    <!-- Eyes -->
+    <path
+        android:fillColor="#1F1D2B"
+        android:pathData="M45,49a2.5,2.5 0 1,0 0,5a2.5,2.5 0 1,0 0,-5z" />
+    <path
+        android:fillColor="#1F1D2B"
+        android:pathData="M63,49a2.5,2.5 0 1,0 0,5a2.5,2.5 0 1,0 0,-5z" />
+    <!-- Smile -->
+    <path
+        android:strokeColor="#1F1D2B"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M46,60 Q54,67 62,60" />
+    <!-- Mint hands -->
+    <path
+        android:strokeColor="#06D6A0"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M54,55 L54,42" />
+    <path
+        android:strokeColor="#EF476F"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M54,55 L64,55" />
+</vector>

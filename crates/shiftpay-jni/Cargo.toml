@@ -1,0 +1,19 @@
+[package]
+name = "shiftpay-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni.workspace = true
+log.workspace = true
+serde_json.workspace = true
+shiftpay-application = { path = "../shiftpay-application" }
+shiftpay-data = { path = "../shiftpay-data" }
+shiftpay-ipc = { path = "../shiftpay-ipc" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger.workspace = true

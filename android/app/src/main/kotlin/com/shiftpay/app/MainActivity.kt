@@ -1,6 +1,9 @@
 package com.shiftpay.app
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -9,6 +12,8 @@ import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
@@ -16,13 +21,19 @@ import androidx.webkit.WebViewClientCompat
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
 
+    private val requestNotificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        ShiftTrackingService.sync(applicationContext)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val initialized = ShiftPayNative.nativeInit(filesDir.absolutePath)
+        val initialized = ShiftPayEngineClient.ensureInitialized(applicationContext)
         if (!initialized) {
             throw IllegalStateException("Failed to initialize ShiftPay SQLite native runtime")
         }
@@ -39,7 +50,7 @@ class MainActivity : ComponentActivity() {
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
             settings.setSupportZoom(false)
 
-            addJavascriptInterface(ShiftPayJsBridge(), "ShiftPayBridge")
+            addJavascriptInterface(ShiftPayJsBridge(applicationContext), "ShiftPayBridge")
 
             webViewClient = object : WebViewClientCompat() {
                 override fun shouldInterceptRequest(
@@ -64,10 +75,43 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+
+        ensureNotificationPermissionAndSync()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ShiftSyncNotifier.setListener {
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new Event('shiftpay-native-sync'));",
+                null
+            )
+        }
+        ShiftTrackingService.sync(applicationContext)
+    }
+
+    override fun onPause() {
+        ShiftSyncNotifier.setListener(null)
+        super.onPause()
     }
 
     override fun onDestroy() {
+        ShiftSyncNotifier.setListener(null)
         webView.destroy()
         super.onDestroy()
+    }
+
+    private fun ensureNotificationPermissionAndSync() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+        }
+        ShiftTrackingService.sync(applicationContext)
     }
 }

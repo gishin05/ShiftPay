@@ -127,6 +127,28 @@ fn App() -> Element {
         }
     });
 
+    // Immediate UI refresh when Android Notification Control Panel mutates shift state or app resumes.
+    use_effect(move || {
+        if let Some(window) = web_sys::window() {
+            let sync_cb = Closure::wrap(Box::new(move || {
+                if let IpcResponse::Bootstrap(dto) = dispatch_ipc(&IpcRequest::GetBootstrap {
+                    tz_offset_mins: local_tz_offset_mins(),
+                }) {
+                    apply_theme_to_dom(dto.theme);
+                    bootstrap.set(dto);
+                }
+            }) as Box<dyn FnMut()>);
+
+            let fn_ref = sync_cb.as_ref().unchecked_ref();
+            let _ = window.add_event_listener_with_callback("shiftpay-native-sync", fn_ref);
+            let _ = window.add_event_listener_with_callback("focus", fn_ref);
+            if let Some(doc) = window.document() {
+                let _ = doc.add_event_listener_with_callback("visibilitychange", fn_ref);
+            }
+            sync_cb.forget();
+        }
+    });
+
     if show_splash() {
         return rsx! {
             SplashScreen {

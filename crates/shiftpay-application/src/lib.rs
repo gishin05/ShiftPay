@@ -1235,4 +1235,50 @@ mod tests {
         };
         assert!(b.active_shift.is_none());
     }
+
+    #[test]
+    fn kotlin_foreground_service_json_ipc_contract() {
+        let repos = InMemoryRepositories::new();
+        let svc = AppService::new(&repos, &repos, &repos, &repos);
+        svc.dispatch(IpcRequest::CompleteOnboarding {
+            profile: sample_input(),
+            theme: ThemeDto::Light,
+            tz_offset_mins: 480,
+        });
+        svc.dispatch(IpcRequest::ClockIn {
+            notes: None,
+            tz_offset_mins: 480,
+        });
+
+        let get_req: IpcRequest =
+            serde_json::from_str(r#"{"type":"GetBootstrap","payload":{"tz_offset_mins":480}}"#)
+                .unwrap();
+        let get_json = serde_json::to_value(svc.dispatch(get_req)).unwrap();
+        assert_eq!(get_json["status"], "Bootstrap");
+        assert_eq!(get_json["data"]["active_shift"]["status"], "active");
+        assert!(get_json["data"]["active_shift"]["worked_seconds"].is_i64());
+        assert!(get_json["data"]["active_shift"]["formatted_live_pay"].is_string());
+
+        let brk_req: IpcRequest = serde_json::from_str(
+            r#"{"type":"StartBreak","payload":{"is_paid":false,"tz_offset_mins":480}}"#,
+        )
+        .unwrap();
+        let brk_json = serde_json::to_value(svc.dispatch(brk_req)).unwrap();
+        assert_eq!(brk_json["data"]["active_shift"]["status"], "on_break");
+        assert!(brk_json["data"]["active_shift"]["active_break_seconds"].is_i64());
+
+        let end_req: IpcRequest =
+            serde_json::from_str(r#"{"type":"EndBreak","payload":{"tz_offset_mins":480}}"#)
+                .unwrap();
+        let end_json = serde_json::to_value(svc.dispatch(end_req)).unwrap();
+        assert_eq!(end_json["data"]["active_shift"]["status"], "active");
+
+        let out_req: IpcRequest = serde_json::from_str(
+            r#"{"type":"ClockOut","payload":{"notes":null,"tz_offset_mins":480}}"#,
+        )
+        .unwrap();
+        let out_json = serde_json::to_value(svc.dispatch(out_req)).unwrap();
+        assert!(out_json["data"]["active_shift"].is_null());
+        assert!(out_json["data"]["recent_shifts"][0]["formatted_total_pay"].is_string());
+    }
 }

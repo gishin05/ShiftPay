@@ -12,74 +12,149 @@ permissions:
 jobs:
   build-and-release:
     name: Build & Publish ShiftPay APK
-    runs-on: ubuntu-latest
+    runs-on: 'ubuntu-26.04'
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Install Android NDK 28.2 & Platform 36
+      - name: Set up Android SDK & NDK 28.2
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$RUNNER_TEMP/android-sdk}}"
+          mkdir -p "$SDK_ROOT"
 
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,x86_64-linux-android,wasm32-unknown-unknown
+          SDKMANAGER=""
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          elif [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          else
+            if ! command -v unzip >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends curl unzip
+            fi
+            TOOLS_ZIP="$RUNNER_TEMP/cmdline-tools.zip"
+            curl -fsSL -o "$TOOLS_ZIP" \
+              "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            rm -rf "$RUNNER_TEMP/cmdline-unpack" "$SDK_ROOT/cmdline-tools/latest"
+            mkdir -p "$RUNNER_TEMP/cmdline-unpack" "$SDK_ROOT/cmdline-tools"
+            unzip -q "$TOOLS_ZIP" -d "$RUNNER_TEMP/cmdline-unpack"
+            mv "$RUNNER_TEMP/cmdline-unpack/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf "$TOOLS_ZIP" "$RUNNER_TEMP/cmdline-unpack"
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
 
-      - name: Install cargo-ndk and wasm-bindgen-cli
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;28.2.13676358"
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Set up Rust toolchain & WASM/NDK tools
         run: |
-          cargo install cargo-ndk --locked
+          set -euo pipefail
+          if ! command -v cc >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends build-essential
+          fi
+
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --default-toolchain stable --profile minimal
+          fi
+
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustup target add aarch64-linux-android x86_64-linux-android wasm32-unknown-unknown
+
+          mkdir -p "$HOME/.cargo/bin"
+
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            NDK_TMP="$RUNNER_TEMP/cargo-ndk"
+            mkdir -p "$NDK_TMP"
+            if curl -fsSL -o "$NDK_TMP/cargo-ndk.tar.gz" \
+              "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-v4.1.2-x86_64-unknown-linux-musl.tar.gz"; then
+              tar -xzf "$NDK_TMP/cargo-ndk.tar.gz" -C "$NDK_TMP"
+              find "$NDK_TMP" -type f -name cargo-ndk -exec install -m 0755 {} "$HOME/.cargo/bin/cargo-ndk" \;
+            else
+              cargo install cargo-ndk --locked
+            fi
+            rm -rf "$NDK_TMP"
+          fi
+
           WB_VER=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep version | head -n 1 | cut -d '"' -f 2)
-          cargo install wasm-bindgen-cli --version "$WB_VER" --locked
+          if ! command -v wasm-bindgen >/dev/null 2>&1; then
+            WB_TMP="$RUNNER_TEMP/wasm-bindgen"
+            mkdir -p "$WB_TMP"
+            if curl -fsSL -o "$WB_TMP/wasm-bindgen.tar.gz" \
+              "https://github.com/rustwasm/wasm-bindgen/releases/download/${WB_VER}/wasm-bindgen-${WB_VER}-x86_64-unknown-linux-musl.tar.gz"; then
+              tar -xzf "$WB_TMP/wasm-bindgen.tar.gz" -C "$WB_TMP"
+              find "$WB_TMP" -type f -name wasm-bindgen -exec install -m 0755 {} "$HOME/.cargo/bin/wasm-bindgen" \;
+            else
+              cargo install wasm-bindgen-cli --version "$WB_VER" --locked
+            fi
+            rm -rf "$WB_TMP"
+          fi
 
       - name: Prepare Android signing keystore
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          mkdir -p android/keystore
-          if [ -n "${{ secrets.SIGNING_KEY }}" ]; then
-            echo "${{ secrets.SIGNING_KEY }}" | base64 -d > android/keystore/shiftpay-release.jks
-            echo "KEYSTORE_PATH=${{ github.workspace }}/android/keystore/shiftpay-release.jks" >> "$GITHUB_ENV"
-            echo "KEYSTORE_PASSWORD=${{ secrets.KEY_STORE_PASSWORD }}" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=${{ secrets.ALIAS }}" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          set -euo pipefail
+          KEYSTORE_FILE="${RUNNER_TEMP}/shiftpay-release.jks"
+          if [ -n "$SIGNING_KEY" ]; then
+            printf '%s' "$SIGNING_KEY" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$KEY_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           else
             keytool -genkeypair -v \
-              -keystore android/keystore/shiftpay-release.jks \
+              -keystore "$KEYSTORE_FILE" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -alias shiftpay \
               -storepass shiftpay_ci_release \
               -keypass shiftpay_ci_release \
               -dname "CN=ShiftPay, OU=Mobile, O=gishin05, L=Lopez, ST=Quezon, C=PH"
-            echo "KEYSTORE_PATH=${{ github.workspace }}/android/keystore/shiftpay-release.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
             echo "KEYSTORE_PASSWORD=shiftpay_ci_release" >> "$GITHUB_ENV"
             echo "KEY_ALIAS=shiftpay" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=shiftpay_ci_release" >> "$GITHUB_ENV"
           fi
 
       - name: Build signed release APK
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/28.2.13676358
         run: |
           chmod +x scripts/build-release.sh
           ./scripts/build-release.sh
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
+          tag_name: ${{ github.ref_name }}
           name: ShiftPay ${{ github.ref_name }}
           files: dist/ShiftPay-*.apk
+          token: ${{ secrets.GITHUB_TOKEN }}
           body: |
             ## ShiftPay ${{ github.ref_name }}
             Offline-first personal work-hour and earnings tracker built in Pure Rust for Android.
@@ -88,3 +163,4 @@ jobs:
             - **Pure Rust Core**: `rust_decimal` monetary math, authoritative UTC timekeeping, and bundled SQLite (`V001`–`V002`).
             - **Doodle UI**: Light ("Warm Sketchbook") & Dark ("Midnight Chalkboard") themes, original **Ticky** mascot SVGs, and custom vector icons.
             - **Timekeeping Engine**: Live Clock In/Out, Break Timer (paid & unpaid), Regular/Overtime progress bar, overnight `(+1d)` shifts, manual past-shift logging, and attendance corrections with immutable rate snapshots.
+            - **Persistent Notification Control Panel**: Ongoing foreground service (`ShiftTrackingService`) keeps live shift state and quick actions (`Unpaid Break`, `Paid Break`, `Resume Work`, `Clock Out`) accessible in the notification shade and survives recent-apps swipe removal.

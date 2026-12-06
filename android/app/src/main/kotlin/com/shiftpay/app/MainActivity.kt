@@ -87,16 +87,25 @@ class MainActivity : ComponentActivity() {
                 null
             )
         }
+        ShiftSyncNotifier.setUpdateListener {
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new Event('shiftpay-update-sync'));",
+                null
+            )
+        }
         ShiftTrackingService.sync(applicationContext)
+        AppUpdateManager.onAppResumed(applicationContext)
     }
 
     override fun onPause() {
         ShiftSyncNotifier.setListener(null)
+        ShiftSyncNotifier.setUpdateListener(null)
         super.onPause()
     }
 
     override fun onDestroy() {
         ShiftSyncNotifier.setListener(null)
+        ShiftSyncNotifier.setUpdateListener(null)
         webView.destroy()
         super.onDestroy()
     }

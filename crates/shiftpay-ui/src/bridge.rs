@@ -1,10 +1,64 @@
 use js_sys::{Date, Function, Reflect};
+use serde::Deserialize;
 use shiftpay_application::memory_repos::InMemoryRepositories;
 use shiftpay_application::AppService;
 use shiftpay_ipc::{IpcRequest, IpcResponse, ThemeDto};
 use wasm_bindgen::prelude::*;
 
 const LOCAL_STORAGE_KEY: &str = "shiftpay_preview_snapshot_v1";
+const GITHUB_REPO_URL: &str = "https://github.com/gishin05/ShiftPay";
+const GITHUB_RELEASES_URL: &str = "https://github.com/gishin05/ShiftPay/releases";
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct AppInfoDto {
+    pub version_name: String,
+    pub version_code: u64,
+    pub developer: String,
+    pub github_url: String,
+    pub releases_url: String,
+    pub is_android: bool,
+}
+
+impl Default for AppInfoDto {
+    fn default() -> Self {
+        Self {
+            version_name: env!("CARGO_PKG_VERSION").to_string(),
+            version_code: 5,
+            developer: "Xezar".to_string(),
+            github_url: GITHUB_REPO_URL.to_string(),
+            releases_url: GITHUB_RELEASES_URL.to_string(),
+            is_android: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct AppUpdateStateDto {
+    pub stage: String,
+    pub current_version: String,
+    pub latest_version: String,
+    pub release_notes: String,
+    pub release_url: String,
+    pub apk_size_bytes: u64,
+    pub download_progress: u32,
+    pub message: String,
+}
+
+impl Default for AppUpdateStateDto {
+    fn default() -> Self {
+        let ver = env!("CARGO_PKG_VERSION").to_string();
+        Self {
+            stage: "idle".to_string(),
+            current_version: ver.clone(),
+            latest_version: ver,
+            release_notes: String::new(),
+            release_url: GITHUB_RELEASES_URL.to_string(),
+            apk_size_bytes: 0,
+            download_progress: 0,
+            message: "Tap to check GitHub Releases for updates.".to_string(),
+        }
+    }
+}
 
 pub fn local_tz_offset_mins() -> i32 {
     // JS getTimezoneOffset() returns UTC - local in minutes (e.g. -480 for UTC+8).
@@ -81,6 +135,82 @@ pub fn dispatch_ipc(req: &IpcRequest) -> IpcResponse {
     }
 
     dispatch_wasm_preview(req)
+}
+
+pub fn get_app_info() -> AppInfoDto {
+    call_android_bridge_0("getAppInfo")
+        .and_then(|json| serde_json::from_str::<AppInfoDto>(&json).ok())
+        .unwrap_or_default()
+}
+
+pub fn get_update_state() -> AppUpdateStateDto {
+    call_android_bridge_0("getUpdateState")
+        .and_then(|json| serde_json::from_str::<AppUpdateStateDto>(&json).ok())
+        .unwrap_or_default()
+}
+
+pub fn check_for_updates() -> AppUpdateStateDto {
+    if let Some(json) = call_android_bridge_0("checkForUpdates") {
+        if let Ok(parsed) = serde_json::from_str::<AppUpdateStateDto>(&json) {
+            return parsed;
+        }
+    }
+    let ver = env!("CARGO_PKG_VERSION").to_string();
+    AppUpdateStateDto {
+        stage: "up_to_date".to_string(),
+        current_version: ver.clone(),
+        latest_version: ver.clone(),
+        release_notes: String::new(),
+        release_url: GITHUB_RELEASES_URL.to_string(),
+        apk_size_bytes: 0,
+        download_progress: 0,
+        message: format!("You're on the latest version (v{ver})."),
+    }
+}
+
+pub fn download_and_install_update() -> AppUpdateStateDto {
+    call_android_bridge_0("downloadAndInstallUpdate")
+        .and_then(|json| serde_json::from_str::<AppUpdateStateDto>(&json).ok())
+        .unwrap_or_default()
+}
+
+pub fn install_downloaded_update() -> AppUpdateStateDto {
+    call_android_bridge_0("installUpdate")
+        .and_then(|json| serde_json::from_str::<AppUpdateStateDto>(&json).ok())
+        .unwrap_or_default()
+}
+
+pub fn open_external_url(url: &str) {
+    if call_android_bridge_1("openExternalUrl", url).is_some() {
+        return;
+    }
+    if let Some(window) = web_sys::window() {
+        let _ = window.open_with_url_and_target(url, "_blank");
+    }
+}
+
+fn call_android_bridge_0(method: &str) -> Option<String> {
+    let window = web_sys::window()?;
+    let bridge = Reflect::get(&window, &JsValue::from_str("ShiftPayBridge")).ok()?;
+    if bridge.is_undefined() || bridge.is_null() {
+        return None;
+    }
+    let fn_val = Reflect::get(&bridge, &JsValue::from_str(method)).ok()?;
+    let func = fn_val.dyn_into::<Function>().ok()?;
+    let res = func.call0(&bridge).ok()?;
+    res.as_string()
+}
+
+fn call_android_bridge_1(method: &str, arg: &str) -> Option<()> {
+    let window = web_sys::window()?;
+    let bridge = Reflect::get(&window, &JsValue::from_str("ShiftPayBridge")).ok()?;
+    if bridge.is_undefined() || bridge.is_null() {
+        return None;
+    }
+    let fn_val = Reflect::get(&bridge, &JsValue::from_str(method)).ok()?;
+    let func = fn_val.dyn_into::<Function>().ok()?;
+    let _ = func.call1(&bridge, &JsValue::from_str(arg)).ok()?;
+    Some(())
 }
 
 fn try_android_bridge(req_json: &str) -> Option<String> {

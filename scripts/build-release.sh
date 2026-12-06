@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${GITHUB_REF_NAME:-v0.3.1}"
+VERSION="${GITHUB_REF_NAME:-v0.3.2}"
 export JAVA_HOME="${JAVA_HOME:-/home/xezar/android-studio/jbr}"
 export PATH="$JAVA_HOME/bin:$HOME/.cargo/bin:$PATH"
 export ANDROID_HOME="${ANDROID_HOME:-/home/xezar/Android/Sdk}"

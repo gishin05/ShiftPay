@@ -585,8 +585,63 @@ html, body {
   color: var(--ink-muted);
 }
 
+/* About & Updater rows */
+.sp-about-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-about-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-card-alt);
+  border: 2px solid var(--border-ink);
+  border-radius: 14px;
+  color: var(--ink);
+  font-family: inherit;
+}
+
+.sp-about-row--clickable {
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  box-shadow: var(--shadow-soft);
+}
+
+.sp-about-row--clickable:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--border-ink);
+}
+
+.sp-about-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 2px solid var(--border-ink);
+  background: var(--bg-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sp-changelog-box {
+  background: var(--bg-card-alt);
+  border: 2px solid var(--border-ink);
+  border-radius: 14px;
+  padding: 12px;
+  gap: 6px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mascot-bob, .sp-fade-up, .sp-progress-fill {
     animation: none !important;
+  }
+  .sp-progress-fill {
+    width: 100%;
   }
 }

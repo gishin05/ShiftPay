@@ -22,6 +22,12 @@ pub enum DoodleIcon {
     Edit,
     Trash,
     Check,
+    Info,
+    Refresh,
+    Download,
+    Sparkles,
+    Code,
+    ExternalLink,
 }
 
 #[component]
@@ -294,6 +300,84 @@ pub fn Icon(name: DoodleIcon, #[props(default = 18)] size: u32) -> Element {
                 stroke_linejoin: "round",
                 style: "{style}",
                 path { d: "M20 6L9 17l-5-5" }
+            }
+        },
+        DoodleIcon::Info => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                circle { cx: "12", cy: "12", r: "9" }
+                path { d: "M12 11v5" }
+                circle { cx: "12", cy: "8", r: "0.7", fill: "currentColor" }
+            }
+        },
+        DoodleIcon::Refresh => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                path { d: "M21 12a9 9 0 1 1-2.64-6.36" }
+                path { d: "M21 4v5h-5" }
+            }
+        },
+        DoodleIcon::Download => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                path { d: "M12 4v11M7 10l5 5 5-5" }
+                path { d: "M5 19h14" }
+            }
+        },
+        DoodleIcon::Sparkles => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                path { d: "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" }
+                path { d: "M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" }
+            }
+        },
+        DoodleIcon::Code => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                path { d: "M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12" }
+            }
+        },
+        DoodleIcon::ExternalLink => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                path { d: "M14 4h6v6M10 14L20 4" }
+                path { d: "M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" }
             }
         },
     }

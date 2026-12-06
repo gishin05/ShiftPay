@@ -1700,7 +1700,7 @@ dependencies = [
 
 [[package]]
 name = "shiftpay-application"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chrono",
  "rust_decimal",
@@ -1713,7 +1713,7 @@ dependencies = [
 
 [[package]]
 name = "shiftpay-data"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -1725,7 +1725,7 @@ dependencies = [
 
 [[package]]
 name = "shiftpay-domain"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chrono",
  "rust_decimal",
@@ -1736,14 +1736,14 @@ dependencies = [
 
 [[package]]
 name = "shiftpay-ipc"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "shiftpay-jni"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "android_logger",
  "jni",
@@ -1756,7 +1756,7 @@ dependencies = [
 
 [[package]]
 name = "shiftpay-ui"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chrono",
  "dioxus",

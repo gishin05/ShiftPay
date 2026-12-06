@@ -154,6 +154,8 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: ShiftPay ${{ github.ref_name }}
           files: dist/ShiftPay-*.apk
+          draft: false
+          prerelease: false
           token: ${{ secrets.GITHUB_TOKEN }}
           body: |
             ## ShiftPay ${{ github.ref_name }}
@@ -164,3 +166,4 @@ jobs:
             - **Doodle UI**: Light ("Warm Sketchbook") & Dark ("Midnight Chalkboard") themes, original **Ticky** mascot SVGs, and custom vector icons.
             - **Timekeeping Engine**: Live Clock In/Out, Break Timer (paid & unpaid), Regular/Overtime progress bar, overnight `(+1d)` shifts, manual past-shift logging, and attendance corrections with immutable rate snapshots.
             - **Persistent Notification Control Panel**: Ongoing foreground service (`ShiftTrackingService`) keeps live shift state and quick actions (`Unpaid Break`, `Paid Break`, `Resume Work`, `Clock Out`) accessible in the notification shade and survives recent-apps swipe removal.
+            - **In-App Updater & About**: Settings now includes an About section with version info, GitHub Releases update checker, in-app APK downloader & installer, What's New changelog, and developer credits (Xezar).

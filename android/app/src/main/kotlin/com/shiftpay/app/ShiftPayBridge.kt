@@ -20,9 +20,15 @@ object ShiftSyncNotifier {
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile
     private var listener: (() -> Unit)? = null
+    @Volatile
+    private var updateListener: (() -> Unit)? = null
 
     fun setListener(cb: (() -> Unit)?) {
         listener = cb
+    }
+
+    fun setUpdateListener(cb: (() -> Unit)?) {
+        updateListener = cb
     }
 
     fun notifyUi() {
@@ -31,6 +37,15 @@ object ShiftSyncNotifier {
             cb()
         } else {
             mainHandler.post { listener?.invoke() }
+        }
+    }
+
+    fun notifyUpdateUi() {
+        val cb = updateListener ?: return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            cb()
+        } else {
+            mainHandler.post { updateListener?.invoke() }
         }
     }
 }
@@ -171,6 +186,28 @@ class ShiftPayJsBridge(private val appContext: Context) {
             }
         }
         return resp
+    }
+
+    @JavascriptInterface
+    fun getAppInfo(): String = AppUpdateManager.getAppInfoJson(appContext)
+
+    @JavascriptInterface
+    fun getUpdateState(): String = AppUpdateManager.getStateJson(appContext)
+
+    @JavascriptInterface
+    fun checkForUpdates(): String = AppUpdateManager.checkForUpdates(appContext)
+
+    @JavascriptInterface
+    fun downloadAndInstallUpdate(): String = AppUpdateManager.downloadAndInstall(appContext)
+
+    @JavascriptInterface
+    fun installUpdate(): String = AppUpdateManager.installDownloadedApk(appContext)
+
+    @JavascriptInterface
+    fun openExternalUrl(url: String) {
+        mainHandler.post {
+            AppUpdateManager.openExternalUrl(appContext, url)
+        }
     }
 
     companion object {

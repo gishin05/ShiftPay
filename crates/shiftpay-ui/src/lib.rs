@@ -92,7 +92,7 @@ fn App() -> Element {
         _ => {}
     };
 
-    // Splash auto-advance after ~950ms so Ticky animation is visible, skippable anytime.
+    // Splash loading screen auto-advances after ~950ms.
     use_effect(move || {
         if let Some(window) = web_sys::window() {
             let cb = Closure::once(move || {
@@ -151,9 +151,7 @@ fn App() -> Element {
 
     if show_splash() {
         return rsx! {
-            SplashScreen {
-                on_continue: move |_| show_splash.set(false),
-            }
+            SplashScreen {}
         };
     }
 

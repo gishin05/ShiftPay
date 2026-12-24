@@ -717,7 +717,7 @@ where
             .or_else(|| profiles.first());
 
         let active_shift_record = self.shift_repo.get_active_shift()?;
-        let completed_records = self.shift_repo.list_completed_shifts(100)?;
+        let completed_records = self.shift_repo.list_completed_shifts(1000)?;
         let audit_count = self.audit_repo.count()?;
 
         let active_shift = active_shift_record.as_ref().map(|s| {
@@ -1009,18 +1009,10 @@ where
                 .map(|s| build_excel_shift_row(s, now_utc))
                 .collect();
             let data = xlsx::ExcelPaycheckData {
-                title: "ShiftPay — Paid Paycheck Slip".into(),
-                profile_name: payout.profile_name.clone(),
-                period_label: payout.period_label.clone(),
-                status_label: format!("PAID ({})", local_paid.format("%b %d, %Y")),
-                note: payout.note.clone(),
-                generated_at_label: local_now.format("%b %d, %Y %I:%M %p").to_string(),
                 currency_symbol: payout.currency_symbol.clone(),
                 total_worked_hours: format_hours_decimal(payout.net_worked_seconds),
                 total_regular_hours: format_hours_decimal(payout.regular_seconds),
                 total_overtime_hours: format_hours_decimal(payout.overtime_seconds),
-                regular_pay_num: payout.regular_pay.round_dp(2).to_string(),
-                overtime_pay_num: payout.overtime_pay.round_dp(2).to_string(),
                 total_pay_num: payout.total_pay.round_dp(2).to_string(),
                 rows,
             };
@@ -1052,25 +1044,18 @@ where
             .filter(|s| shift_matches_bounds(s, bound_from, bound_to))
             .collect();
 
-        let mut reg_pay = Decimal::ZERO;
-        let mut ot_pay = Decimal::ZERO;
         let mut total_pay = Decimal::ZERO;
         let mut worked_secs: i64 = 0;
         let mut reg_secs: i64 = 0;
         let mut ot_secs: i64 = 0;
-        let mut date_labels = Vec::with_capacity(matched.len());
         let mut rows = Vec::with_capacity(matched.len());
 
         for s in &matched {
             let bd = calculate_shift_earnings(s, now_utc);
-            reg_pay += bd.regular_pay;
-            ot_pay += bd.overtime_pay;
             total_pay += bd.total_pay;
             worked_secs += bd.worked_seconds;
             reg_secs += bd.regular_seconds;
             ot_secs += bd.overtime_seconds;
-            let local_in = apply_offset(s.clock_in_utc, s.timezone_offset_mins);
-            date_labels.push(local_in.format("%b %d, %Y").to_string());
             rows.push(build_excel_shift_row(s, now_utc));
         }
 
@@ -1080,20 +1065,11 @@ where
         let currency_symbol = active_profile
             .map(|p| p.currency.symbol.clone())
             .unwrap_or_else(|| "$".into());
-        let period_label = compute_period_label(&date_labels, bound_from, bound_to);
         let data = xlsx::ExcelPaycheckData {
-            title: "ShiftPay — Paycheck Slip".into(),
-            profile_name: profile_name.clone(),
-            period_label,
-            status_label: "UNPAID".into(),
-            note: String::new(),
-            generated_at_label: local_now.format("%b %d, %Y %I:%M %p").to_string(),
             currency_symbol,
             total_worked_hours: format_hours_decimal(worked_secs),
             total_regular_hours: format_hours_decimal(reg_secs),
             total_overtime_hours: format_hours_decimal(ot_secs),
-            regular_pay_num: reg_pay.round_dp(2).to_string(),
-            overtime_pay_num: ot_pay.round_dp(2).to_string(),
             total_pay_num: total_pay.round_dp(2).to_string(),
             rows,
         };

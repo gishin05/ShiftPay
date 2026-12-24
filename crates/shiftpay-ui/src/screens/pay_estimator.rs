@@ -20,10 +20,11 @@ pub fn PayEstimatorScreen(
     on_unmark_paid: EventHandler<String>,
 ) -> Element {
     let mut mode = use_signal(|| 0usize); // 0 = Paycheck Slip, 1 = Paid History, 2 = Quick Calculator
-    let mut selected_preset = use_signal(|| PaycheckFilterPresetDto::AllUnpaid);
+    let mut show_date_filter = use_signal(|| false);
     let mut custom_from = use_signal(String::new);
     let mut custom_to = use_signal(String::new);
     let mut filtered_view = use_signal(|| Option::<PaycheckSummaryDto>::None);
+    let mut show_breakdown_menu = use_signal(|| false);
 
     let mut show_mark_paid_sheet = use_signal(|| false);
     let mut payout_note = use_signal(String::new);
@@ -41,41 +42,36 @@ pub fn PayEstimatorScreen(
     let mut estimate = use_signal(|| Option::<PayEstimateDto>::None);
     let mut error_msg = use_signal(|| Option::<String>::None);
 
-    let current_filter = move || PaycheckFilterInput {
-        preset: selected_preset(),
-        date_from: if selected_preset() == PaycheckFilterPresetDto::Custom {
-            let v = custom_from().trim().to_string();
-            if v.is_empty() { None } else { Some(v) }
+    let current_filter = move || {
+        let from = custom_from().trim().to_string();
+        let to = custom_to().trim().to_string();
+        if from.is_empty() && to.is_empty() {
+            PaycheckFilterInput {
+                preset: PaycheckFilterPresetDto::AllUnpaid,
+                date_from: None,
+                date_to: None,
+            }
         } else {
-            None
-        },
-        date_to: if selected_preset() == PaycheckFilterPresetDto::Custom {
-            let v = custom_to().trim().to_string();
-            if v.is_empty() { None } else { Some(v) }
-        } else {
-            None
-        },
+            PaycheckFilterInput {
+                preset: PaycheckFilterPresetDto::Custom,
+                date_from: if from.is_empty() { None } else { Some(from) },
+                date_to: if to.is_empty() { None } else { Some(to) },
+            }
+        }
     };
 
-    let mut apply_filter = move |preset: PaycheckFilterPresetDto, from: String, to: String| {
-        selected_preset.set(preset);
-        if preset == PaycheckFilterPresetDto::AllUnpaid {
+    let mut apply_custom_filter = move |from: String, to: String| {
+        let f_trim = from.trim().to_string();
+        let t_trim = to.trim().to_string();
+        if f_trim.is_empty() && t_trim.is_empty() {
             error_msg.set(None);
             filtered_view.set(None);
             return;
         }
         let filter = PaycheckFilterInput {
-            preset,
-            date_from: if preset == PaycheckFilterPresetDto::Custom && !from.trim().is_empty() {
-                Some(from.trim().to_string())
-            } else {
-                None
-            },
-            date_to: if preset == PaycheckFilterPresetDto::Custom && !to.trim().is_empty() {
-                Some(to.trim().to_string())
-            } else {
-                None
-            },
+            preset: PaycheckFilterPresetDto::Custom,
+            date_from: if f_trim.is_empty() { None } else { Some(f_trim) },
+            date_to: if t_trim.is_empty() { None } else { Some(t_trim) },
         };
         match dispatch_ipc(&IpcRequest::QueryPaycheck {
             filter,
@@ -124,27 +120,35 @@ pub fn PayEstimatorScreen(
         }
     };
 
-    let displayed_paycheck = if selected_preset() == PaycheckFilterPresetDto::AllUnpaid {
-        paycheck.clone()
-    } else {
+    let has_custom_dates = !custom_from().trim().is_empty() || !custom_to().trim().is_empty();
+    let displayed_paycheck = if has_custom_dates {
         filtered_view().unwrap_or_else(|| paycheck.clone())
+    } else {
+        paycheck.clone()
     };
-
-    let presets = [
-        (PaycheckFilterPresetDto::AllUnpaid, "All Unpaid"),
-        (PaycheckFilterPresetDto::FirstHalf, "1st–15th"),
-        (PaycheckFilterPresetDto::SecondHalf, "16th–End"),
-        (PaycheckFilterPresetDto::ThisWeek, "This Week"),
-        (PaycheckFilterPresetDto::ThisMonth, "This Month"),
-        (PaycheckFilterPresetDto::Custom, "Custom Dates"),
-    ];
 
     rsx! {
         div { class: "sp-stack sp-fade-up",
             div { class: "sp-row sp-row--between",
                 h2 { style: "margin: 0; font-size: 20px; font-weight: 900;", "Pay Check" }
-                if let Some(p) = &active_profile {
-                    DoodleBadge { label: format!("{}/hr", p.formatted_hourly_rate), tone: "sun".to_string() }
+                div { class: "sp-row", style: "gap: 8px;",
+                    if let Some(p) = &active_profile {
+                        DoodleBadge { label: format!("{}/hr", p.formatted_hourly_rate), tone: "sun".to_string() }
+                    }
+                    if mode() == 0 {
+                        button {
+                            r#type: "button",
+                            class: if show_date_filter() || has_custom_dates {
+                                "sp-icon-btn sp-icon-btn--active"
+                            } else {
+                                "sp-icon-btn"
+                            },
+                            aria_label: "Filter by custom dates",
+                            title: "Filter by custom dates",
+                            onclick: move |_| show_date_filter.set(!show_date_filter()),
+                            Icon { name: DoodleIcon::Calendar, size: 17 }
+                        }
+                    }
                 }
             }
 
@@ -159,7 +163,10 @@ pub fn PayEstimatorScreen(
                 button {
                     r#type: "button",
                     class: if mode() == 1 { "sp-chip sp-chip--active" } else { "sp-chip" },
-                    onclick: move |_| mode.set(1),
+                    onclick: move |_| {
+                        show_breakdown_menu.set(false);
+                        mode.set(1);
+                    },
                     Icon { name: DoodleIcon::Check, size: 15 }
                     span {
                         if paid_paychecks.is_empty() {
@@ -172,7 +179,10 @@ pub fn PayEstimatorScreen(
                 button {
                     r#type: "button",
                     class: if mode() == 2 { "sp-chip sp-chip--active" } else { "sp-chip" },
-                    onclick: move |_| mode.set(2),
+                    onclick: move |_| {
+                        show_breakdown_menu.set(false);
+                        mode.set(2);
+                    },
                     Icon { name: DoodleIcon::Calculator, size: 15 }
                     span { "Calculator" }
                 }
@@ -183,57 +193,57 @@ pub fn PayEstimatorScreen(
             }
 
             if mode() == 0 {
-                // Cutoff & Date Filter Chips
-                div { class: "sp-chip-row",
-                    for (preset, label) in presets {
-                        button {
-                            r#type: "button",
-                            class: if selected_preset() == preset {
-                                "sp-filter-chip sp-filter-chip--active"
-                            } else {
-                                "sp-filter-chip"
-                            },
-                            onclick: move |_| apply_filter(preset, custom_from(), custom_to()),
-                            Icon { name: DoodleIcon::Calendar, size: 13 }
-                            span { "{label}" }
+                if show_date_filter() {
+                    div { class: "doodle-card sp-stack",
+                        div { class: "sp-row sp-row--between",
+                            strong { style: "font-size: 13px;", "Custom Date Filter" }
+                            if has_custom_dates {
+                                DoodleButton {
+                                    label: "Clear".to_string(),
+                                    variant: ButtonVariant::Ghost,
+                                    small: true,
+                                    onclick: move |_| {
+                                        custom_from.set(String::new());
+                                        custom_to.set(String::new());
+                                        apply_custom_filter(String::new(), String::new());
+                                    },
+                                }
+                            }
+                        }
+                        div { class: "sp-grid-2",
+                            div { class: "doodle-field", style: "margin-bottom: 0;",
+                                label { class: "doodle-label", "From Date" }
+                                input {
+                                    class: "doodle-input",
+                                    r#type: "date",
+                                    value: "{custom_from}",
+                                    oninput: move |e| {
+                                        let val = e.value();
+                                        custom_from.set(val.clone());
+                                        apply_custom_filter(val, custom_to());
+                                    },
+                                }
+                            }
+                            div { class: "doodle-field", style: "margin-bottom: 0;",
+                                label { class: "doodle-label", "To Date" }
+                                input {
+                                    class: "doodle-input",
+                                    r#type: "date",
+                                    value: "{custom_to}",
+                                    oninput: move |e| {
+                                        let val = e.value();
+                                        custom_to.set(val.clone());
+                                        apply_custom_filter(custom_from(), val);
+                                    },
+                                }
+                            }
                         }
                     }
                 }
 
-                if selected_preset() == PaycheckFilterPresetDto::Custom {
-                    div { class: "doodle-card sp-grid-2",
-                        div { class: "doodle-field",
-                            label { class: "doodle-label", "From Date" }
-                            input {
-                                class: "doodle-input",
-                                r#type: "date",
-                                value: "{custom_from}",
-                                oninput: move |e| {
-                                    let val = e.value();
-                                    custom_from.set(val.clone());
-                                    apply_filter(PaycheckFilterPresetDto::Custom, val, custom_to());
-                                },
-                            }
-                        }
-                        div { class: "doodle-field",
-                            label { class: "doodle-label", "To Date" }
-                            input {
-                                class: "doodle-input",
-                                r#type: "date",
-                                value: "{custom_to}",
-                                oninput: move |e| {
-                                    let val = e.value();
-                                    custom_to.set(val.clone());
-                                    apply_filter(PaycheckFilterPresetDto::Custom, custom_from(), val);
-                                },
-                            }
-                        }
-                    }
-                }
-
-                // Verified Paycheck Breakdown Card
-                div { class: "doodle-card doodle-card--alt sp-stack",
-                    div { class: "sp-row", style: "justify-content: space-between;",
+                // Verified Paycheck Breakdown Card with upper-right 3-dots menu
+                div { class: "doodle-card doodle-card--alt sp-stack", style: "position: relative;",
+                    div { class: "sp-row", style: "justify-content: space-between; align-items: flex-start;",
                         div {
                             div { style: "font-weight: 900; font-size: 16px;", "Paycheck Breakdown" }
                             div { style: "font-size: 12px; font-weight: 800; color: var(--ink-muted);",
@@ -243,7 +253,63 @@ pub fn PayEstimatorScreen(
                                 "{displayed_paycheck.shift_count} unpaid shifts • {displayed_paycheck.profile_name}"
                             }
                         }
-                        MascotIllustration { pose: TickyPose::Calc, size: 72 }
+                        div { class: "sp-row", style: "gap: 6px; align-items: flex-start;",
+                            MascotIllustration { pose: TickyPose::Calc, size: 68 }
+                            if displayed_paycheck.shift_count > 0 {
+                                div { class: "sp-kebab-wrap",
+                                    button {
+                                        r#type: "button",
+                                        class: if show_breakdown_menu() {
+                                            "sp-icon-btn sp-icon-btn--active"
+                                        } else {
+                                            "sp-icon-btn"
+                                        },
+                                        aria_label: "Paycheck actions",
+                                        title: "Paycheck actions",
+                                        onclick: move |_| show_breakdown_menu.set(!show_breakdown_menu()),
+                                        Icon { name: DoodleIcon::MoreVertical, size: 17 }
+                                    }
+                                    if show_breakdown_menu() {
+                                        div { class: "sp-kebab-menu",
+                                            DoodleButton {
+                                                label: String::new(),
+                                                variant: ButtonVariant::Primary,
+                                                small: true,
+                                                icon: Some(DoodleIcon::Check),
+                                                aria_label: Some("Mark as Paid".to_string()),
+                                                onclick: move |_| {
+                                                    show_breakdown_menu.set(false);
+                                                    payout_note.set(String::new());
+                                                    show_mark_paid_sheet.set(true);
+                                                },
+                                            }
+                                            DoodleButton {
+                                                label: String::new(),
+                                                variant: ButtonVariant::Mint,
+                                                small: true,
+                                                icon: Some(DoodleIcon::Download),
+                                                aria_label: Some("Save Excel".to_string()),
+                                                onclick: move |_| {
+                                                    show_breakdown_menu.set(false);
+                                                    export_excel(Some(current_filter()), None, false);
+                                                },
+                                            }
+                                            DoodleButton {
+                                                label: String::new(),
+                                                variant: ButtonVariant::Ghost,
+                                                small: true,
+                                                icon: Some(DoodleIcon::Share),
+                                                aria_label: Some("Share Excel".to_string()),
+                                                onclick: move |_| {
+                                                    show_breakdown_menu.set(false);
+                                                    export_excel(Some(current_filter()), None, true);
+                                                },
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     div { class: "sp-stack", style: "gap: 8px; padding-top: 4px;",
@@ -262,39 +328,6 @@ pub fn PayEstimatorScreen(
                         div { class: "sp-row sp-row--between", style: "border-top: 2.5px dashed var(--border-ink); padding-top: 10px;",
                             strong { style: "font-size: 16px;", "Total Pay" }
                             strong { class: "tabular", style: "font-size: 24px;", "{displayed_paycheck.formatted_total_pay}" }
-                        }
-                    }
-
-                    if displayed_paycheck.shift_count > 0 {
-                        div { class: "sp-stack", style: "gap: 8px; padding-top: 4px;",
-                            DoodleButton {
-                                label: "Mark as Paid".to_string(),
-                                variant: ButtonVariant::Primary,
-                                full_width: true,
-                                icon: Some(DoodleIcon::Check),
-                                onclick: move |_| {
-                                    payout_note.set(String::new());
-                                    show_mark_paid_sheet.set(true);
-                                },
-                            }
-                            div { class: "sp-grid-2",
-                                DoodleButton {
-                                    label: "Save Excel (.xlsx)".to_string(),
-                                    variant: ButtonVariant::Mint,
-                                    small: true,
-                                    full_width: true,
-                                    icon: Some(DoodleIcon::Download),
-                                    onclick: move |_| export_excel(Some(current_filter()), None, false),
-                                }
-                                DoodleButton {
-                                    label: "Share Excel".to_string(),
-                                    variant: ButtonVariant::Ghost,
-                                    small: true,
-                                    full_width: true,
-                                    icon: Some(DoodleIcon::Share),
-                                    onclick: move |_| export_excel(Some(current_filter()), None, true),
-                                }
-                            }
                         }
                     }
                 }
@@ -343,7 +376,7 @@ pub fn PayEstimatorScreen(
                     div { class: "doodle-card sp-stack", style: "text-align: center; padding: 24px 16px;",
                         div { style: "font-weight: 900; font-size: 16px;", "No Paid Paychecks Yet" }
                         div { style: "font-size: 13px; font-weight: 700; color: var(--ink-muted);",
-                            "When you get paid, tap Mark as Paid on the Paycheck Slip tab to archive the cutoff and reset your active balance."
+                            "When you get paid, tap the 3-dots menu on Paycheck Breakdown and mark it as paid to archive the cutoff and reset your active balance."
                         }
                     }
                 } else {
@@ -595,7 +628,9 @@ pub fn PayEstimatorScreen(
                                     let filter = current_filter();
                                     let note = payout_note();
                                     show_mark_paid_sheet.set(false);
-                                    selected_preset.set(PaycheckFilterPresetDto::AllUnpaid);
+                                    custom_from.set(String::new());
+                                    custom_to.set(String::new());
+                                    show_date_filter.set(false);
                                     filtered_view.set(None);
                                     on_mark_paid.call((filter, note));
                                 },

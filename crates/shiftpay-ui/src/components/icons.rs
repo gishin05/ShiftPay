@@ -31,6 +31,9 @@ pub enum DoodleIcon {
     Share,
     Calendar,
     Lock,
+    MoreVertical,
+    ChevronDown,
+    ChevronRight,
 }
 
 #[component]
@@ -422,6 +425,41 @@ pub fn Icon(name: DoodleIcon, #[props(default = 18)] size: u32) -> Element {
                 style: "{style}",
                 rect { x: "4", y: "11", width: "16", height: "10", rx: "2.5" }
                 path { d: "M8 11V7a4 4 0 0 1 8 0v4" }
+            }
+        },
+        DoodleIcon::MoreVertical => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "currentColor",
+                stroke: "none",
+                style: "{style}",
+                circle { cx: "12", cy: "5", r: "2" }
+                circle { cx: "12", cy: "12", r: "2" }
+                circle { cx: "12", cy: "19", r: "2" }
+            }
+        },
+        DoodleIcon::ChevronDown => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.4",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                path { d: "M6 9l6 6 6-6" }
+            }
+        },
+        DoodleIcon::ChevronRight => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.4",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                path { d: "M9 6l6 6-6 6" }
             }
         },
     }

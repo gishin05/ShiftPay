@@ -28,6 +28,7 @@ pub fn ShiftsScreen(
 ) -> Element {
     let mut selected_shift = use_signal(|| Option::<CompletedShiftDto>::None);
     let mut confirm_delete = use_signal(|| false);
+    let mut expanded_months = use_signal(std::collections::HashSet::<String>::new);
 
     let mut form_mode = use_signal(|| ShiftFormMode::None);
     let mut form_profile_id = use_signal(|| active_profile_id.clone().unwrap_or_default());
@@ -120,66 +121,102 @@ pub fn ShiftsScreen(
                     }
                 }
             } else {
-                for s in shifts.iter() {
+                for group in group_shifts_by_month(&shifts) {
                     {
-                        let item = s.clone();
+                        let month_key = group.key.clone();
+                        let month_key_toggle = group.key.clone();
+                        let is_open = expanded_months().contains(&month_key);
                         rsx! {
-                            div {
-                                class: "doodle-card doodle-card--clickable sp-stack",
-                                onclick: move |_| {
-                                    confirm_delete.set(false);
-                                    selected_shift.set(Some(item.clone()));
-                                },
-                                div { class: "sp-row sp-row--between",
+                            div { class: "sp-stack", style: "gap: 8px;",
+                                div {
+                                    class: "doodle-card doodle-card--clickable sp-month-header",
+                                    onclick: move |_| {
+                                        let mut set = expanded_months();
+                                        if set.contains(&month_key_toggle) {
+                                            set.remove(&month_key_toggle);
+                                        } else {
+                                            set.insert(month_key_toggle.clone());
+                                        }
+                                        expanded_months.set(set);
+                                    },
                                     div {
-                                        div { style: "font-weight: 900; font-size: 16px;", "{s.profile_name}" }
+                                        div { style: "font-weight: 900; font-size: 16px;", "{group.label}" }
                                         div { style: "font-size: 12px; font-weight: 700; color: var(--ink-muted);",
-                                            "{s.date_label} • {s.time_range_label}"
+                                            "{group.shifts.len()} shift(s) • {format_hours_mins(group.total_worked_seconds)}"
                                         }
                                     }
-                                    div { style: "text-align: right;",
-                                        div { class: "tabular", style: "font-weight: 900; font-size: 18px;",
-                                            "{s.formatted_total_pay}"
-                                        }
-                                        DoodleBadge {
-                                            label: format!("@ {}", s.formatted_rate_snapshot),
-                                            tone: "ghost".to_string(),
-                                        }
+                                    Icon {
+                                        name: if is_open { DoodleIcon::ChevronDown } else { DoodleIcon::ChevronRight },
+                                        size: 18,
                                     }
                                 }
-                                div { class: "sp-row", style: "flex-wrap: wrap; gap: 6px;",
-                                    if s.is_paid {
-                                        DoodleBadge {
-                                            label: "Paid".to_string(),
-                                            tone: "mint".to_string(),
-                                        }
-                                    }
-                                    DoodleBadge {
-                                        label: format!("Worked {}", format_hours_mins(s.worked_seconds)),
-                                        tone: "mint".to_string(),
-                                    }
-                                    if s.overtime_seconds > 0 {
-                                        DoodleBadge {
-                                            label: format!("OT {}", format_hours_mins(s.overtime_seconds)),
-                                            tone: "amber".to_string(),
-                                        }
-                                    }
-                                    if s.is_overnight {
-                                        DoodleBadge {
-                                            label: "Overnight".to_string(),
-                                            tone: "sky".to_string(),
-                                        }
-                                    }
-                                    if s.entry_source == "manual" {
-                                        DoodleBadge {
-                                            label: "Manual".to_string(),
-                                            tone: "ghost".to_string(),
-                                        }
-                                    }
-                                    if s.is_corrected {
-                                        DoodleBadge {
-                                            label: "Edited".to_string(),
-                                            tone: "sun".to_string(),
+
+                                if is_open {
+                                    for s in group.shifts.iter() {
+                                        {
+                                            let item = s.clone();
+                                            rsx! {
+                                                div {
+                                                    class: "doodle-card doodle-card--clickable sp-stack",
+                                                    onclick: move |_| {
+                                                        confirm_delete.set(false);
+                                                        selected_shift.set(Some(item.clone()));
+                                                    },
+                                                    div { class: "sp-row sp-row--between",
+                                                        div {
+                                                            div { style: "font-weight: 900; font-size: 16px;", "{s.profile_name}" }
+                                                            div { style: "font-size: 12px; font-weight: 700; color: var(--ink-muted);",
+                                                                "{s.date_label} • {s.time_range_label}"
+                                                            }
+                                                        }
+                                                        div { style: "text-align: right;",
+                                                            div { class: "tabular", style: "font-weight: 900; font-size: 18px;",
+                                                                "{s.formatted_total_pay}"
+                                                            }
+                                                            DoodleBadge {
+                                                                label: format!("@ {}", s.formatted_rate_snapshot),
+                                                                tone: "ghost".to_string(),
+                                                            }
+                                                        }
+                                                    }
+                                                    div { class: "sp-row", style: "flex-wrap: wrap; gap: 6px;",
+                                                        if s.is_paid {
+                                                            DoodleBadge {
+                                                                label: "Paid".to_string(),
+                                                                tone: "mint".to_string(),
+                                                            }
+                                                        }
+                                                        DoodleBadge {
+                                                            label: format!("Worked {}", format_hours_mins(s.worked_seconds)),
+                                                            tone: "mint".to_string(),
+                                                        }
+                                                        if s.overtime_seconds > 0 {
+                                                            DoodleBadge {
+                                                                label: format!("OT {}", format_hours_mins(s.overtime_seconds)),
+                                                                tone: "amber".to_string(),
+                                                            }
+                                                        }
+                                                        if s.is_overnight {
+                                                            DoodleBadge {
+                                                                label: "Overnight".to_string(),
+                                                                tone: "sky".to_string(),
+                                                            }
+                                                        }
+                                                        if s.entry_source == "manual" {
+                                                            DoodleBadge {
+                                                                label: "Manual".to_string(),
+                                                                tone: "ghost".to_string(),
+                                                            }
+                                                        }
+                                                        if s.is_corrected {
+                                                            DoodleBadge {
+                                                                label: "Edited".to_string(),
+                                                                tone: "sun".to_string(),
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -465,4 +502,52 @@ pub fn ShiftsScreen(
             }
         }
     }
+}
+
+struct MonthShiftGroup {
+    key: String,
+    label: String,
+    total_worked_seconds: i64,
+    shifts: Vec<CompletedShiftDto>,
+}
+
+fn month_year_label(clock_in_local_input: &str) -> (String, String) {
+    let ym = clock_in_local_input.get(..7).unwrap_or("unknown");
+    let mut parts = ym.split('-');
+    let year = parts.next().unwrap_or("");
+    let month_name = match parts.next().unwrap_or("") {
+        "01" => "January",
+        "02" => "February",
+        "03" => "March",
+        "04" => "April",
+        "05" => "May",
+        "06" => "June",
+        "07" => "July",
+        "08" => "August",
+        "09" => "September",
+        "10" => "October",
+        "11" => "November",
+        "12" => "December",
+        _ => return (ym.to_string(), ym.to_string()),
+    };
+    (ym.to_string(), format!("{month_name} {year}"))
+}
+
+fn group_shifts_by_month(shifts: &[CompletedShiftDto]) -> Vec<MonthShiftGroup> {
+    let mut groups: Vec<MonthShiftGroup> = Vec::new();
+    for s in shifts {
+        let (key, label) = month_year_label(&s.clock_in_local_input);
+        if let Some(existing) = groups.iter_mut().find(|g| g.key == key) {
+            existing.total_worked_seconds += s.worked_seconds;
+            existing.shifts.push(s.clone());
+        } else {
+            groups.push(MonthShiftGroup {
+                key,
+                label,
+                total_worked_seconds: s.worked_seconds,
+                shifts: vec![s.clone()],
+            });
+        }
+    }
+    groups
 }

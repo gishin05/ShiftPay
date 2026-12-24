@@ -1,18 +1,10 @@
 use std::fmt::Write as _;
 
 pub struct ExcelPaycheckData {
-    pub title: String,
-    pub profile_name: String,
-    pub period_label: String,
-    pub status_label: String,
-    pub note: String,
-    pub generated_at_label: String,
     pub currency_symbol: String,
     pub total_worked_hours: String,
     pub total_regular_hours: String,
     pub total_overtime_hours: String,
-    pub regular_pay_num: String,
-    pub overtime_pay_num: String,
     pub total_pay_num: String,
     pub rows: Vec<ExcelShiftRow>,
 }
@@ -67,68 +59,8 @@ fn build_sheet_xml(data: &ExcelPaycheckData) -> String {
     }
     xml.push_str("</cols><sheetData>");
 
-    // Row 1: Title
-    push_text_row(&mut xml, 1, &[("A", &data.title, 1)]);
-    // Row 2: Subtitle / Profile
-    push_text_row(
-        &mut xml,
-        2,
-        &[
-            ("A", "Work Profile", 2),
-            ("B", &data.profile_name, 0),
-            ("D", "Status", 2),
-            ("E", &data.status_label, 2),
-        ],
-    );
-    // Row 3: Period
-    push_text_row(
-        &mut xml,
-        3,
-        &[
-            ("A", "Pay Period", 2),
-            ("B", &data.period_label, 0),
-            ("D", "Exported", 2),
-            ("E", &data.generated_at_label, 0),
-        ],
-    );
-    // Row 4: Note (if any)
-    let note_display = if data.note.trim().is_empty() {
-        "—".to_string()
-    } else {
-        data.note.trim().to_string()
-    };
-    push_text_row(
-        &mut xml,
-        4,
-        &[("A", "Payroll Note", 2), ("B", &note_display, 0)],
-    );
-
-    // Row 6-8: Summary Totals Block
-    push_text_row(&mut xml, 6, &[("A", "Paycheck Summary", 3)]);
-    let _ = write!(xml, r#"<row r="7">"#);
-    push_inline_str(&mut xml, "A7", "Total Worked (hrs)", 2);
-    push_num(&mut xml, "B7", &data.total_worked_hours, 4);
-    push_inline_str(&mut xml, "D7", "Regular Pay", 2);
-    push_num(&mut xml, "E7", &data.regular_pay_num, 5);
-    xml.push_str("</row>");
-
-    let _ = write!(xml, r#"<row r="8">"#);
-    push_inline_str(&mut xml, "A8", "Regular / OT (hrs)", 2);
-    push_num(&mut xml, "B8", &data.total_regular_hours, 4);
-    push_num(&mut xml, "C8", &data.total_overtime_hours, 4);
-    push_inline_str(&mut xml, "D8", "Overtime Pay", 2);
-    push_num(&mut xml, "E8", &data.overtime_pay_num, 5);
-    xml.push_str("</row>");
-
-    let _ = write!(xml, r#"<row r="9">"#);
-    push_inline_str(&mut xml, "A9", "Total Shifts", 2);
-    push_num(&mut xml, "B9", &data.rows.len().to_string(), 6);
-    push_inline_str(&mut xml, "D9", "Total Pay", 3);
-    push_num(&mut xml, "E9", &data.total_pay_num, 7);
-    xml.push_str("</row>");
-
-    // Row 11: Table Header
-    let header_row = 11usize;
+    // Row 1: Table Header (shift records + total only)
+    let header_row = 1usize;
     push_text_row(
         &mut xml,
         header_row,
@@ -443,4 +375,39 @@ fn base64_encode(input: &[u8]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sheet_contains_only_shift_records_and_total_row() {
+        let data = ExcelPaycheckData {
+            currency_symbol: "₱".into(),
+            total_worked_hours: "8.00".into(),
+            total_regular_hours: "8.00".into(),
+            total_overtime_hours: "0.00".into(),
+            total_pay_num: "1324.00".into(),
+            rows: vec![ExcelShiftRow {
+                date_label: "Dec 05, 2026".into(),
+                time_range_label: "08:00 AM - 04:00 PM".into(),
+                worked_hours_num: "8.00".into(),
+                regular_hours_num: "8.00".into(),
+                overtime_hours_num: "0.00".into(),
+                unpaid_break_mins: 0,
+                rate_display: "₱165.50/hr".into(),
+                total_pay_num: "1324.00".into(),
+                notes: "Test".into(),
+            }],
+        };
+
+        let xml = build_sheet_xml(&data);
+        assert!(xml.contains(r#"<row r="1"><c r="A1" s="3" t="inlineStr"><is><t>Date</t></is></c>"#));
+        assert!(xml.contains(r#"<row r="2">"#));
+        assert!(xml.contains(r#"<row r="3"><c r="A3" s="3" t="inlineStr"><is><t>TOTAL</t></is></c>"#));
+        assert!(xml.contains("SUM(H2:H2)"));
+        assert!(!xml.contains("Paycheck Summary"));
+        assert!(!xml.contains("Work Profile"));
+    }
 }

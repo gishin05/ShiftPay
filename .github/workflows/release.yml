@@ -162,9 +162,11 @@ jobs:
             Offline-first personal work-hour and earnings tracker built in Pure Rust for Android.
 
             ### What's New in ${{ github.ref_name }}
-            - **Pay Check Date & Cutoff Filters**: Filter unpaid shifts by `All Unpaid`, `1st–15th`, `16th–End`, `This Week`, `This Month`, or `Custom Dates` (matched by Clock-In local date so overnight `(+1d)` shifts stay intact).
-            - **Offline Excel (`.xlsx`) Paycheck Slip**: Generate, save, and share genuine OpenXML `.xlsx` paycheck slips 100% offline in pure Rust with summary totals, itemized shift rows, and `=SUM(...)` formulas.
+            - **Pay Check Custom Date Filter**: Tap the Calendar icon in Pay Check to filter unpaid shifts by custom From/To dates (matched by Clock-In local date so overnight `(+1d)` shifts stay intact).
+            - **Paycheck Breakdown Action Menu**: Upper-right 3-dots menu with quick icon-only actions for **Mark as Paid**, **Save Excel (.xlsx)**, and **Share Excel**.
+            - **Clean Offline Excel (`.xlsx`) Export**: Generates genuine OpenXML `.xlsx` files 100% offline in pure Rust containing only the itemized shift records and the `TOTAL` `=SUM(...)` row.
             - **Paid Paycheck Lifecycle & Paid History**: Mark cutoffs as paid (with optional payroll notes), reset active unpaid balances to `0`, lock paid shifts against accidental edits/deletes, and review/export/unmark past slips in `Paid History`.
+            - **Shift Ledger Month & Year Dropdowns**: Shifts are grouped into collapsible Month & Year headers for quick browsing.
 
             ### Highlights
             - **Pure Rust Core**: `rust_decimal` monetary math, authoritative UTC timekeeping, and bundled SQLite (`V001`–`V003`).

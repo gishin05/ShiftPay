@@ -54,6 +54,9 @@ fn App() -> Element {
                     paycheck: shiftpay_ipc::PaycheckSummaryDto {
                         profile_name: "—".into(),
                         period_label: "No completed shifts yet".into(),
+                        filter_preset: shiftpay_ipc::PaycheckFilterPresetDto::AllUnpaid,
+                        date_from: None,
+                        date_to: None,
                         shift_count: 0,
                         worked_seconds: 0,
                         regular_seconds: 0,
@@ -61,8 +64,10 @@ fn App() -> Element {
                         formatted_regular_pay: "—".into(),
                         formatted_overtime_pay: "—".into(),
                         formatted_total_pay: "—".into(),
+                        shift_ids: vec![],
                         shifts: vec![],
                     },
+                    paid_paychecks: vec![],
                     metrics: shiftpay_ipc::DashboardMetricsDto {
                         formatted_today_pay: "—".into(),
                         formatted_total_pay: "—".into(),
@@ -73,7 +78,7 @@ fn App() -> Element {
                     },
                     default_clock_in_local: "2026-12-06T09:00".into(),
                     default_clock_out_local: "2026-12-06T17:00".into(),
-                    schema_version: 2,
+                    schema_version: 3,
                 }
             }
             _ => unreachable!(),
@@ -331,6 +336,20 @@ fn App() -> Element {
                     PayEstimatorScreen {
                         active_profile: active_profile.clone(),
                         paycheck: data.paycheck.clone(),
+                        paid_paychecks: data.paid_paychecks.clone(),
+                        on_mark_paid: move |(filter, note)| {
+                            send_request(IpcRequest::MarkPaycheckPaid {
+                                filter,
+                                note,
+                                tz_offset_mins: local_tz_offset_mins(),
+                            });
+                        },
+                        on_unmark_paid: move |payout_id| {
+                            send_request(IpcRequest::UnmarkPaycheckPaid {
+                                payout_id,
+                                tz_offset_mins: local_tz_offset_mins(),
+                            });
+                        },
                     }
                 },
                 MainTab::Settings => rsx! {

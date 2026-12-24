@@ -212,4 +212,87 @@ mod tests {
         repos.delete_shift(shift.id).unwrap();
         assert!(repos.get_shift(shift.id).unwrap().is_none());
     }
+
+    #[test]
+    fn persists_paycheck_payout_and_shift_paid_links() {
+        use chrono::TimeZone;
+        use shiftpay_domain::payout::PaycheckPayout;
+        use shiftpay_domain::repositories::PayoutRepository;
+
+        let db = SqliteDatabase::open_in_memory().unwrap();
+        let repos = SqliteRepositorySuite::new(db);
+        let now = Utc::now();
+        let profile = WorkProfile::create(NewWorkProfileParams {
+            name: "Delivery".into(),
+            role_title: "Rider".into(),
+            currency: CurrencyConfig::new("PHP", "₱", 2).unwrap(),
+            hourly_rate: Decimal::from(150),
+            regular_daily_hours: Decimal::from(8),
+            overtime_multiplier: Decimal::from_str("1.25").unwrap(),
+            default_unpaid_break_mins: 30,
+            accent_tag: "mint".into(),
+            now_utc: now,
+        })
+        .unwrap();
+        repos.save_profile(&profile).unwrap();
+
+        let t_in = Utc.with_ymd_and_hms(2026, 12, 5, 1, 0, 0).unwrap();
+        let t_out = Utc.with_ymd_and_hms(2026, 12, 5, 9, 0, 0).unwrap();
+        let mut shift = ShiftRecord::create_manual(
+            &profile,
+            t_in,
+            t_out,
+            480,
+            0,
+            0,
+            "Cutoff shift".into(),
+            "Manual entry".into(),
+            Utc::now(),
+        )
+        .unwrap();
+
+        let payout_id = uuid::Uuid::new_v4();
+        let paid_at = Utc::now();
+        shift.mark_paid(payout_id, paid_at).unwrap();
+        repos.save_shift(&shift).unwrap();
+
+        let payout = PaycheckPayout {
+            id: payout_id,
+            profile_id: profile.id,
+            profile_name: profile.name.clone(),
+            currency_code: "PHP".into(),
+            currency_symbol: "₱".into(),
+            period_label: "Dec 01, 2026 – Dec 15, 2026".into(),
+            filter_preset: "first_half".into(),
+            date_from: Some("2026-12-01".into()),
+            date_to: Some("2026-12-15".into()),
+            note: "Dec 15 Payroll".into(),
+            shift_count: 1,
+            net_worked_seconds: 28800,
+            regular_seconds: 28800,
+            overtime_seconds: 0,
+            regular_pay: Decimal::from(1200),
+            overtime_pay: Decimal::ZERO,
+            total_pay: Decimal::from(1200),
+            paid_at_utc: paid_at,
+            created_at: paid_at,
+        };
+        repos.save_payout(&payout).unwrap();
+
+        let loaded_shift = repos.get_shift(shift.id).unwrap().unwrap();
+        assert_eq!(loaded_shift.payout_id, Some(payout_id));
+        assert!(loaded_shift.is_paid());
+
+        let payouts = repos.list_payouts_for_profile(profile.id).unwrap();
+        assert_eq!(payouts.len(), 1);
+        assert_eq!(payouts[0].note, "Dec 15 Payroll");
+
+        shift.unmark_paid(Utc::now());
+        repos.save_shift(&shift).unwrap();
+        repos.delete_payout(payout_id).unwrap();
+
+        let unmarked_shift = repos.get_shift(shift.id).unwrap().unwrap();
+        assert!(!unmarked_shift.is_paid());
+        assert!(repos.list_payouts_for_profile(profile.id).unwrap().is_empty());
+    }
 }

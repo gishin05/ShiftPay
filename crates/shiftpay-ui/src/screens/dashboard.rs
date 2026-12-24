@@ -263,7 +263,7 @@ pub fn DashboardScreen(
                     value: data.metrics.formatted_today_pay.clone(),
                 }
                 DoodleStatTile {
-                    label: "Total Logged".to_string(),
+                    label: "Unpaid Pay".to_string(),
                     value: data.metrics.formatted_total_pay.clone(),
                     alt: true,
                 }

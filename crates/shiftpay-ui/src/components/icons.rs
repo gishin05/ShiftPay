@@ -28,6 +28,9 @@ pub enum DoodleIcon {
     Sparkles,
     Code,
     ExternalLink,
+    Share,
+    Calendar,
+    Lock,
 }
 
 #[component]
@@ -378,6 +381,47 @@ pub fn Icon(name: DoodleIcon, #[props(default = 18)] size: u32) -> Element {
                 style: "{style}",
                 path { d: "M14 4h6v6M10 14L20 4" }
                 path { d: "M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" }
+            }
+        },
+        DoodleIcon::Share => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                circle { cx: "18", cy: "5", r: "3" }
+                circle { cx: "6", cy: "12", r: "3" }
+                circle { cx: "18", cy: "19", r: "3" }
+                path { d: "M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" }
+            }
+        },
+        DoodleIcon::Calendar => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                rect { x: "3", y: "4", width: "18", height: "18", rx: "2.5" }
+                path { d: "M16 2v4M8 2v4M3 10h18" }
+            }
+        },
+        DoodleIcon::Lock => rsx! {
+            svg {
+                view_box: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2.2",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                style: "{style}",
+                rect { x: "4", y: "11", width: "16", height: "10", rx: "2.5" }
+                path { d: "M8 11V7a4 4 0 0 1 8 0v4" }
             }
         },
     }

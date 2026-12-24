@@ -119,6 +119,10 @@ pub struct ShiftRecord {
     pub last_correction_reason: String,
     #[serde(default)]
     pub corrected_at_utc: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub payout_id: Option<Uuid>,
+    #[serde(default)]
+    pub paid_at_utc: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -145,6 +149,8 @@ impl ShiftRecord {
             is_corrected: false,
             last_correction_reason: String::new(),
             corrected_at_utc: None,
+            payout_id: None,
+            paid_at_utc: None,
             created_at: now_utc,
             updated_at: now_utc,
         }
@@ -181,6 +187,8 @@ impl ShiftRecord {
             is_corrected: false,
             last_correction_reason: reason.trim().to_string(),
             corrected_at_utc: None,
+            payout_id: None,
+            paid_at_utc: None,
             created_at: now_utc,
             updated_at: now_utc,
         })
@@ -200,6 +208,11 @@ impl ShiftRecord {
         if self.status != ShiftStatus::Completed {
             return Err(DomainError::InvalidState(
                 "Only completed shifts can be corrected".into(),
+            ));
+        }
+        if self.is_paid() {
+            return Err(DomainError::InvalidState(
+                "Paid shifts are locked. Unmark the paycheck as paid in Paid History before editing.".into(),
             ));
         }
         validate_shift_window(clock_in_utc, clock_out_utc, unpaid_break_mins, paid_break_mins)?;
@@ -227,6 +240,33 @@ impl ShiftRecord {
         self.corrected_at_utc = Some(now_utc);
         self.updated_at = now_utc;
         Ok(())
+    }
+
+    pub fn is_paid(&self) -> bool {
+        self.payout_id.is_some()
+    }
+
+    pub fn mark_paid(&mut self, payout_id: Uuid, paid_at_utc: DateTime<Utc>) -> DomainResult<()> {
+        if self.status != ShiftStatus::Completed {
+            return Err(DomainError::InvalidState(
+                "Only completed shifts can be marked as paid".into(),
+            ));
+        }
+        if self.is_paid() {
+            return Err(DomainError::InvalidState(
+                "Shift is already marked as paid".into(),
+            ));
+        }
+        self.payout_id = Some(payout_id);
+        self.paid_at_utc = Some(paid_at_utc);
+        self.updated_at = paid_at_utc;
+        Ok(())
+    }
+
+    pub fn unmark_paid(&mut self, now_utc: DateTime<Utc>) {
+        self.payout_id = None;
+        self.paid_at_utc = None;
+        self.updated_at = now_utc;
     }
 
     pub fn is_overnight(&self, now_utc: DateTime<Utc>) -> bool {

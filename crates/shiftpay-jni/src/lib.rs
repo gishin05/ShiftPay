@@ -97,6 +97,7 @@ pub extern "system" fn Java_com_shiftpay_app_ShiftPayNative_nativeDispatch(
                         &guard.repos,
                         &guard.repos,
                         &guard.repos,
+                        &guard.repos,
                     );
                     let resp = service.dispatch(req);
                     serde_json::to_string(&resp)

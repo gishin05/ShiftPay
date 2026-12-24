@@ -210,6 +210,20 @@ class ShiftPayJsBridge(private val appContext: Context) {
         }
     }
 
+    @JavascriptInterface
+    fun saveExcelFile(filename: String, base64Content: String) {
+        mainHandler.post {
+            ExcelExportManager.saveExcel(appContext, filename, base64Content)
+        }
+    }
+
+    @JavascriptInterface
+    fun shareExcelFile(filename: String, base64Content: String) {
+        mainHandler.post {
+            ExcelExportManager.shareExcel(appContext, filename, base64Content)
+        }
+    }
+
     companion object {
         private val MUTATING_SHIFT_TYPES = setOf(
             "ClockIn",

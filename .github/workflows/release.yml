@@ -161,8 +161,13 @@ jobs:
             ## ShiftPay ${{ github.ref_name }}
             Offline-first personal work-hour and earnings tracker built in Pure Rust for Android.
 
+            ### What's New in ${{ github.ref_name }}
+            - **Pay Check Date & Cutoff Filters**: Filter unpaid shifts by `All Unpaid`, `1st–15th`, `16th–End`, `This Week`, `This Month`, or `Custom Dates` (matched by Clock-In local date so overnight `(+1d)` shifts stay intact).
+            - **Offline Excel (`.xlsx`) Paycheck Slip**: Generate, save, and share genuine OpenXML `.xlsx` paycheck slips 100% offline in pure Rust with summary totals, itemized shift rows, and `=SUM(...)` formulas.
+            - **Paid Paycheck Lifecycle & Paid History**: Mark cutoffs as paid (with optional payroll notes), reset active unpaid balances to `0`, lock paid shifts against accidental edits/deletes, and review/export/unmark past slips in `Paid History`.
+
             ### Highlights
-            - **Pure Rust Core**: `rust_decimal` monetary math, authoritative UTC timekeeping, and bundled SQLite (`V001`–`V002`).
+            - **Pure Rust Core**: `rust_decimal` monetary math, authoritative UTC timekeeping, and bundled SQLite (`V001`–`V003`).
             - **Doodle UI**: Light ("Warm Sketchbook") & Dark ("Midnight Chalkboard") themes, original **Ticky** mascot SVGs, and custom vector icons.
             - **Timekeeping Engine**: Live Clock In/Out, Break Timer (paid & unpaid), Regular/Overtime progress bar, overnight `(+1d)` shifts, manual past-shift logging, and attendance corrections with immutable rate snapshots.
             - **Persistent Notification Control Panel**: Ongoing foreground service (`ShiftTrackingService`) keeps live shift state and quick actions (`Unpaid Break`, `Paid Break`, `Resume Work`, `Clock Out`) accessible in the notification shade and survives recent-apps swipe removal.

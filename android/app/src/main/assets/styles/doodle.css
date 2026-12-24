@@ -637,6 +637,41 @@ html, body {
   gap: 6px;
 }
 
+.sp-chip-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: none;
+}
+
+.sp-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.sp-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--border-ink);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 2px 2px 0 var(--shadow-ink);
+}
+
+.sp-filter-chip--active {
+  background: var(--accent-sun);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mascot-bob, .sp-fade-up, .sp-progress-fill {
     animation: none !important;

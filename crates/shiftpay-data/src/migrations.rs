@@ -19,6 +19,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "V002__attendance_corrections",
         sql: include_str!("../migrations/V002__attendance_corrections.sql"),
     },
+    Migration {
+        version: 3,
+        name: "V003__paycheck_payouts",
+        sql: include_str!("../migrations/V003__paycheck_payouts.sql"),
+    },
 ];
 
 pub fn run_migrations(conn: &Connection) -> DomainResult<()> {

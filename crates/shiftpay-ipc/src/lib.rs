@@ -106,6 +106,10 @@ pub struct CompletedShiftDto {
     pub formatted_rate_snapshot: String,
     pub currency_code: String,
     pub notes: String,
+    #[serde(default)]
+    pub is_paid: bool,
+    #[serde(default)]
+    pub payout_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -129,6 +133,25 @@ pub struct PayEstimateDto {
     pub formatted_hourly_rate: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PaycheckFilterPresetDto {
+    #[default]
+    AllUnpaid,
+    FirstHalf,
+    SecondHalf,
+    ThisWeek,
+    ThisMonth,
+    Custom,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct PaycheckFilterInput {
+    pub preset: PaycheckFilterPresetDto,
+    pub date_from: Option<String>,
+    pub date_to: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PaycheckShiftLineDto {
     pub id: String,
@@ -140,14 +163,44 @@ pub struct PaycheckShiftLineDto {
     pub regular_seconds: i64,
     pub overtime_seconds: i64,
     pub unpaid_break_seconds: i64,
+    #[serde(default)]
+    pub paid_break_seconds: i64,
     pub formatted_rate: String,
     pub formatted_pay: String,
+    #[serde(default)]
+    pub notes: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PaycheckSummaryDto {
     pub profile_name: String,
     pub period_label: String,
+    #[serde(default)]
+    pub filter_preset: PaycheckFilterPresetDto,
+    #[serde(default)]
+    pub date_from: Option<String>,
+    #[serde(default)]
+    pub date_to: Option<String>,
+    pub shift_count: usize,
+    pub worked_seconds: i64,
+    pub regular_seconds: i64,
+    pub overtime_seconds: i64,
+    pub formatted_regular_pay: String,
+    pub formatted_overtime_pay: String,
+    pub formatted_total_pay: String,
+    #[serde(default)]
+    pub shift_ids: Vec<String>,
+    pub shifts: Vec<PaycheckShiftLineDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PaidPaycheckDto {
+    pub id: String,
+    pub profile_name: String,
+    pub period_label: String,
+    pub filter_preset: String,
+    pub note: String,
+    pub paid_at_label: String,
     pub shift_count: usize,
     pub worked_seconds: i64,
     pub regular_seconds: i64,
@@ -156,6 +209,13 @@ pub struct PaycheckSummaryDto {
     pub formatted_overtime_pay: String,
     pub formatted_total_pay: String,
     pub shifts: Vec<PaycheckShiftLineDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PaycheckExcelDto {
+    pub filename: String,
+    pub mime_type: String,
+    pub base64_content: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -168,6 +228,8 @@ pub struct AppBootstrapDto {
     pub active_shift: Option<ActiveShiftDto>,
     pub recent_shifts: Vec<CompletedShiftDto>,
     pub paycheck: PaycheckSummaryDto,
+    #[serde(default)]
+    pub paid_paychecks: Vec<PaidPaycheckDto>,
     pub metrics: DashboardMetricsDto,
     pub default_clock_in_local: String,
     pub default_clock_out_local: String,
@@ -257,6 +319,24 @@ pub enum IpcRequest {
     ResetOnboardingTour {
         tz_offset_mins: i32,
     },
+    QueryPaycheck {
+        filter: PaycheckFilterInput,
+        tz_offset_mins: i32,
+    },
+    MarkPaycheckPaid {
+        filter: PaycheckFilterInput,
+        note: String,
+        tz_offset_mins: i32,
+    },
+    UnmarkPaycheckPaid {
+        payout_id: String,
+        tz_offset_mins: i32,
+    },
+    ExportPaycheckXlsx {
+        filter: Option<PaycheckFilterInput>,
+        payout_id: Option<String>,
+        tz_offset_mins: i32,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -265,5 +345,7 @@ pub enum IpcRequest {
 pub enum IpcResponse {
     Bootstrap(AppBootstrapDto),
     Estimate(PayEstimateDto),
+    PaycheckView(PaycheckSummaryDto),
+    PaycheckExcel(PaycheckExcelDto),
     Error { message: String },
 }

@@ -5,7 +5,7 @@ use shiftpay_ipc::{
 
 use crate::bridge::format_hours_mins;
 use crate::components::doodle::{ButtonVariant, DoodleBadge, DoodleButton};
-use crate::components::icons::DoodleIcon;
+use crate::components::icons::{DoodleIcon, Icon};
 use crate::components::mascot::{MascotIllustration, TickyPose};
 
 #[derive(Clone, PartialEq, Eq)]
@@ -148,6 +148,12 @@ pub fn ShiftsScreen(
                                     }
                                 }
                                 div { class: "sp-row", style: "flex-wrap: wrap; gap: 6px;",
+                                    if s.is_paid {
+                                        DoodleBadge {
+                                            label: "Paid".to_string(),
+                                            tone: "mint".to_string(),
+                                        }
+                                    }
                                     DoodleBadge {
                                         label: format!("Worked {}", format_hours_mins(s.worked_seconds)),
                                         tone: "mint".to_string(),
@@ -242,37 +248,44 @@ pub fn ShiftsScreen(
                             div { style: "font-size: 13px; font-weight: 700;", "Note: {detail.notes}" }
                         }
 
-                        {
-                            let detail_for_edit = detail.clone();
-                            let detail_id = detail.id.clone();
-                            rsx! {
-                                div { class: "sp-grid-2",
-                                    DoodleButton {
-                                        label: "Edit Times".to_string(),
-                                        variant: ButtonVariant::Primary,
-                                        full_width: true,
-                                        icon: Some(DoodleIcon::Edit),
-                                        onclick: move |_| open_edit_form(detail_for_edit.clone()),
-                                    }
-                                    if confirm_delete() {
+                        if detail.is_paid {
+                            div { class: "sp-row", style: "padding: 10px 12px; border: 2px dashed var(--border-ink); border-radius: 14px; font-size: 12px; font-weight: 800; color: var(--ink-muted); gap: 8px;",
+                                Icon { name: DoodleIcon::Lock, size: 16 }
+                                span { "Locked in a Paid Paycheck — unmark in Pay Check → Paid History to edit or delete." }
+                            }
+                        } else {
+                            {
+                                let detail_for_edit = detail.clone();
+                                let detail_id = detail.id.clone();
+                                rsx! {
+                                    div { class: "sp-grid-2",
                                         DoodleButton {
-                                            label: "Confirm Delete".to_string(),
-                                            variant: ButtonVariant::Coral,
+                                            label: "Edit Times".to_string(),
+                                            variant: ButtonVariant::Primary,
                                             full_width: true,
-                                            icon: Some(DoodleIcon::Trash),
-                                            onclick: move |_| {
-                                                confirm_delete.set(false);
-                                                selected_shift.set(None);
-                                                on_delete_shift.call(detail_id.clone());
-                                            },
+                                            icon: Some(DoodleIcon::Edit),
+                                            onclick: move |_| open_edit_form(detail_for_edit.clone()),
                                         }
-                                    } else {
-                                        DoodleButton {
-                                            label: "Delete Shift".to_string(),
-                                            variant: ButtonVariant::Ghost,
-                                            full_width: true,
-                                            icon: Some(DoodleIcon::Trash),
-                                            onclick: move |_| confirm_delete.set(true),
+                                        if confirm_delete() {
+                                            DoodleButton {
+                                                label: "Confirm Delete".to_string(),
+                                                variant: ButtonVariant::Coral,
+                                                full_width: true,
+                                                icon: Some(DoodleIcon::Trash),
+                                                onclick: move |_| {
+                                                    confirm_delete.set(false);
+                                                    selected_shift.set(None);
+                                                    on_delete_shift.call(detail_id.clone());
+                                                },
+                                            }
+                                        } else {
+                                            DoodleButton {
+                                                label: "Delete Shift".to_string(),
+                                                variant: ButtonVariant::Ghost,
+                                                full_width: true,
+                                                icon: Some(DoodleIcon::Trash),
+                                                onclick: move |_| confirm_delete.set(true),
+                                            }
                                         }
                                     }
                                 }

@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::audit::AuditLogEntry;
 use crate::error::DomainResult;
+use crate::payout::PaycheckPayout;
 use crate::profile::WorkProfile;
 use crate::settings::AppSettings;
 use crate::shift::ShiftRecord;
@@ -36,4 +37,11 @@ pub trait ShiftRepository {
 pub trait AuditRepository {
     fn append(&self, entry: &AuditLogEntry) -> DomainResult<()>;
     fn count(&self) -> DomainResult<usize>;
+}
+
+pub trait PayoutRepository {
+    fn save_payout(&self, payout: &PaycheckPayout) -> DomainResult<()>;
+    fn get_payout(&self, id: Uuid) -> DomainResult<Option<PaycheckPayout>>;
+    fn list_payouts_for_profile(&self, profile_id: Uuid) -> DomainResult<Vec<PaycheckPayout>>;
+    fn delete_payout(&self, id: Uuid) -> DomainResult<()>;
 }

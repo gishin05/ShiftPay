@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use shiftpay_domain::audit::AuditLogEntry;
 use shiftpay_domain::error::DomainResult;
+use shiftpay_domain::payout::PaycheckPayout;
 use shiftpay_domain::profile::WorkProfile;
 use shiftpay_domain::repositories::{
-    AuditRepository, SettingsRepository, ShiftRepository, WorkProfileRepository,
+    AuditRepository, PayoutRepository, SettingsRepository, ShiftRepository, WorkProfileRepository,
 };
 use shiftpay_domain::settings::AppSettings;
 use shiftpay_domain::shift::{ShiftRecord, ShiftStatus};
@@ -17,6 +18,8 @@ pub struct MemorySnapshot {
     pub settings: AppSettings,
     pub profiles: Vec<WorkProfile>,
     pub shifts: Vec<ShiftRecord>,
+    #[serde(default)]
+    pub payouts: Vec<PaycheckPayout>,
     pub audit_logs: Vec<AuditLogEntry>,
 }
 
@@ -165,5 +168,45 @@ impl AuditRepository for InMemoryRepositories {
 
     fn count(&self) -> DomainResult<usize> {
         Ok(self.state.borrow().audit_logs.len())
+    }
+}
+
+impl PayoutRepository for InMemoryRepositories {
+    fn save_payout(&self, payout: &PaycheckPayout) -> DomainResult<()> {
+        let mut state = self.state.borrow_mut();
+        if let Some(existing) = state.payouts.iter_mut().find(|p| p.id == payout.id) {
+            *existing = payout.clone();
+        } else {
+            state.payouts.push(payout.clone());
+        }
+        Ok(())
+    }
+
+    fn get_payout(&self, id: Uuid) -> DomainResult<Option<PaycheckPayout>> {
+        Ok(self
+            .state
+            .borrow()
+            .payouts
+            .iter()
+            .find(|p| p.id == id)
+            .cloned())
+    }
+
+    fn list_payouts_for_profile(&self, profile_id: Uuid) -> DomainResult<Vec<PaycheckPayout>> {
+        let mut list: Vec<PaycheckPayout> = self
+            .state
+            .borrow()
+            .payouts
+            .iter()
+            .filter(|p| p.profile_id == profile_id)
+            .cloned()
+            .collect();
+        list.sort_by_key(|a| std::cmp::Reverse(a.paid_at_utc));
+        Ok(list)
+    }
+
+    fn delete_payout(&self, id: Uuid) -> DomainResult<()> {
+        self.state.borrow_mut().payouts.retain(|p| p.id != id);
+        Ok(())
     }
 }

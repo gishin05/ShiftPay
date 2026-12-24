@@ -27,6 +27,14 @@ class MainActivity : ComponentActivity() {
         ShiftTrackingService.sync(applicationContext)
     }
 
+    private val saveExcelDocument = registerForActivityResult(
+        ActivityResultContracts.CreateDocument(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    ) { uri ->
+        ExcelExportManager.onDocumentPicked(applicationContext, uri)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -77,6 +85,7 @@ class MainActivity : ComponentActivity() {
         })
 
         ensureNotificationPermissionAndSync()
+        ExcelExportManager.attach(this, saveExcelDocument)
     }
 
     override fun onResume() {

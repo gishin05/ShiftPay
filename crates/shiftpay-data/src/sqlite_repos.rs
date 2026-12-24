@@ -6,9 +6,10 @@ use rust_decimal::Decimal;
 use shiftpay_domain::audit::AuditLogEntry;
 use shiftpay_domain::error::{DomainError, DomainResult};
 use shiftpay_domain::money::CurrencyConfig;
+use shiftpay_domain::payout::PaycheckPayout;
 use shiftpay_domain::profile::WorkProfile;
 use shiftpay_domain::repositories::{
-    AuditRepository, SettingsRepository, ShiftRepository, WorkProfileRepository,
+    AuditRepository, PayoutRepository, SettingsRepository, ShiftRepository, WorkProfileRepository,
 };
 use shiftpay_domain::settings::{AppSettings, ThemePreference};
 use shiftpay_domain::shift::{EntrySource, RateSnapshot, ShiftBreak, ShiftRecord, ShiftStatus};
@@ -106,6 +107,8 @@ impl SqliteRepositorySuite {
         let corrected_at_s: Option<String> = row.get(17)?;
         let created_s: String = row.get(18)?;
         let updated_s: String = row.get(19)?;
+        let payout_id_s: Option<String> = row.get(20)?;
+        let paid_at_s: Option<String> = row.get(21)?;
 
         Ok((|| {
             let breaks = Self::load_breaks_for_shift(conn, &id_s)?;
@@ -129,6 +132,8 @@ impl SqliteRepositorySuite {
                 is_corrected: is_corrected != 0,
                 last_correction_reason: last_reason,
                 corrected_at_utc: corrected_at_s.as_deref().map(parse_dt).transpose()?,
+                payout_id: payout_id_s.as_deref().map(parse_uuid).transpose()?,
+                paid_at_utc: paid_at_s.as_deref().map(parse_dt).transpose()?,
                 created_at: parse_dt(&created_s)?,
                 updated_at: parse_dt(&updated_s)?,
             })
@@ -311,7 +316,7 @@ impl ShiftRepository for SqliteRepositorySuite {
                         currency_code_snapshot, currency_symbol_snapshot, currency_minor_units_snapshot,
                         regular_daily_hours_snapshot, overtime_multiplier_snapshot,
                         notes, entry_source, is_corrected, last_correction_reason, corrected_at_utc,
-                        created_at, updated_at
+                        created_at, updated_at, payout_id, paid_at_utc
                  FROM shifts
                  WHERE status != 'completed'
                  ORDER BY clock_in_utc DESC
@@ -337,7 +342,7 @@ impl ShiftRepository for SqliteRepositorySuite {
                         currency_code_snapshot, currency_symbol_snapshot, currency_minor_units_snapshot,
                         regular_daily_hours_snapshot, overtime_multiplier_snapshot,
                         notes, entry_source, is_corrected, last_correction_reason, corrected_at_utc,
-                        created_at, updated_at
+                        created_at, updated_at, payout_id, paid_at_utc
                  FROM shifts
                  WHERE id = ?1",
                 [id.to_string()],
@@ -361,7 +366,7 @@ impl ShiftRepository for SqliteRepositorySuite {
                         currency_code_snapshot, currency_symbol_snapshot, currency_minor_units_snapshot,
                         regular_daily_hours_snapshot, overtime_multiplier_snapshot,
                         notes, entry_source, is_corrected, last_correction_reason, corrected_at_utc,
-                        created_at, updated_at
+                        created_at, updated_at, payout_id, paid_at_utc
                  FROM shifts
                  WHERE status = 'completed'
                  ORDER BY clock_in_utc DESC
@@ -391,8 +396,8 @@ impl ShiftRepository for SqliteRepositorySuite {
                 currency_code_snapshot, currency_symbol_snapshot, currency_minor_units_snapshot,
                 regular_daily_hours_snapshot, overtime_multiplier_snapshot,
                 notes, entry_source, is_corrected, last_correction_reason, corrected_at_utc,
-                created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+                created_at, updated_at, payout_id, paid_at_utc
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
              ON CONFLICT(id) DO UPDATE SET
                 clock_in_utc = excluded.clock_in_utc,
                 clock_out_utc = excluded.clock_out_utc,
@@ -402,7 +407,9 @@ impl ShiftRepository for SqliteRepositorySuite {
                 is_corrected = excluded.is_corrected,
                 last_correction_reason = excluded.last_correction_reason,
                 corrected_at_utc = excluded.corrected_at_utc,
-                updated_at = excluded.updated_at",
+                updated_at = excluded.updated_at,
+                payout_id = excluded.payout_id,
+                paid_at_utc = excluded.paid_at_utc",
             params![
                 shift.id.to_string(),
                 shift.profile_id.to_string(),
@@ -424,6 +431,8 @@ impl ShiftRepository for SqliteRepositorySuite {
                 shift.corrected_at_utc.map(|d| d.to_rfc3339()),
                 shift.created_at.to_rfc3339(),
                 shift.updated_at.to_rfc3339(),
+                shift.payout_id.map(|id| id.to_string()),
+                shift.paid_at_utc.map(|d| d.to_rfc3339()),
             ],
         )
         .map_err(map_sql_err)?;
@@ -522,5 +531,149 @@ impl AuditRepository for SqliteRepositorySuite {
             .query_row("SELECT COUNT(*) FROM audit_logs", [], |row| row.get(0))
             .map_err(map_sql_err)?;
         Ok(count.max(0) as usize)
+    }
+}
+
+impl SqliteRepositorySuite {
+    fn row_to_payout(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<PaycheckPayout, DomainError>> {
+        let id_s: String = row.get(0)?;
+        let profile_id_s: String = row.get(1)?;
+        let profile_name: String = row.get(2)?;
+        let currency_code: String = row.get(3)?;
+        let currency_symbol: String = row.get(4)?;
+        let period_label: String = row.get(5)?;
+        let filter_preset: String = row.get(6)?;
+        let date_from: Option<String> = row.get(7)?;
+        let date_to: Option<String> = row.get(8)?;
+        let note: String = row.get(9)?;
+        let shift_count: u32 = row.get(10)?;
+        let net_worked_seconds: i64 = row.get(11)?;
+        let regular_seconds: i64 = row.get(12)?;
+        let overtime_seconds: i64 = row.get(13)?;
+        let regular_pay_s: String = row.get(14)?;
+        let overtime_pay_s: String = row.get(15)?;
+        let total_pay_s: String = row.get(16)?;
+        let paid_at_s: String = row.get(17)?;
+        let created_s: String = row.get(18)?;
+
+        Ok((|| {
+            Ok(PaycheckPayout {
+                id: parse_uuid(&id_s)?,
+                profile_id: parse_uuid(&profile_id_s)?,
+                profile_name,
+                currency_code,
+                currency_symbol,
+                period_label,
+                filter_preset,
+                date_from,
+                date_to,
+                note,
+                shift_count,
+                net_worked_seconds,
+                regular_seconds,
+                overtime_seconds,
+                regular_pay: parse_dec(&regular_pay_s)?,
+                overtime_pay: parse_dec(&overtime_pay_s)?,
+                total_pay: parse_dec(&total_pay_s)?,
+                paid_at_utc: parse_dt(&paid_at_s)?,
+                created_at: parse_dt(&created_s)?,
+            })
+        })())
+    }
+}
+
+impl PayoutRepository for SqliteRepositorySuite {
+    fn save_payout(&self, payout: &PaycheckPayout) -> DomainResult<()> {
+        let conn = self.db.conn.lock().map_err(|_| DomainError::Storage("DB lock poisoned".into()))?;
+        conn.execute(
+            "INSERT INTO paycheck_payouts (
+                id, profile_id, profile_name, currency_code, currency_symbol,
+                period_label, filter_preset, date_from, date_to, note,
+                shift_count, net_worked_seconds, regular_seconds, overtime_seconds,
+                regular_pay, overtime_pay, total_pay, paid_at_utc, created_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+             ON CONFLICT(id) DO UPDATE SET
+                note = excluded.note",
+            params![
+                payout.id.to_string(),
+                payout.profile_id.to_string(),
+                payout.profile_name,
+                payout.currency_code,
+                payout.currency_symbol,
+                payout.period_label,
+                payout.filter_preset,
+                payout.date_from,
+                payout.date_to,
+                payout.note,
+                payout.shift_count,
+                payout.net_worked_seconds,
+                payout.regular_seconds,
+                payout.overtime_seconds,
+                payout.regular_pay.to_string(),
+                payout.overtime_pay.to_string(),
+                payout.total_pay.to_string(),
+                payout.paid_at_utc.to_rfc3339(),
+                payout.created_at.to_rfc3339(),
+            ],
+        )
+        .map_err(map_sql_err)?;
+        Ok(())
+    }
+
+    fn get_payout(&self, id: Uuid) -> DomainResult<Option<PaycheckPayout>> {
+        let conn = self.db.conn.lock().map_err(|_| DomainError::Storage("DB lock poisoned".into()))?;
+        let res = conn
+            .query_row(
+                "SELECT id, profile_id, profile_name, currency_code, currency_symbol,
+                        period_label, filter_preset, date_from, date_to, note,
+                        shift_count, net_worked_seconds, regular_seconds, overtime_seconds,
+                        regular_pay, overtime_pay, total_pay, paid_at_utc, created_at
+                 FROM paycheck_payouts
+                 WHERE id = ?1",
+                [id.to_string()],
+                Self::row_to_payout,
+            )
+            .optional()
+            .map_err(map_sql_err)?;
+
+        match res {
+            Some(inner) => Ok(Some(inner?)),
+            None => Ok(None),
+        }
+    }
+
+    fn list_payouts_for_profile(&self, profile_id: Uuid) -> DomainResult<Vec<PaycheckPayout>> {
+        let conn = self.db.conn.lock().map_err(|_| DomainError::Storage("DB lock poisoned".into()))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, profile_id, profile_name, currency_code, currency_symbol,
+                        period_label, filter_preset, date_from, date_to, note,
+                        shift_count, net_worked_seconds, regular_seconds, overtime_seconds,
+                        regular_pay, overtime_pay, total_pay, paid_at_utc, created_at
+                 FROM paycheck_payouts
+                 WHERE profile_id = ?1
+                 ORDER BY paid_at_utc DESC",
+            )
+            .map_err(map_sql_err)?;
+
+        let rows = stmt
+            .query_map([profile_id.to_string()], Self::row_to_payout)
+            .map_err(map_sql_err)?;
+
+        let mut list = Vec::new();
+        for row in rows {
+            list.push(row.map_err(map_sql_err)??);
+        }
+        Ok(list)
+    }
+
+    fn delete_payout(&self, id: Uuid) -> DomainResult<()> {
+        let conn = self.db.conn.lock().map_err(|_| DomainError::Storage("DB lock poisoned".into()))?;
+        conn.execute(
+            "DELETE FROM paycheck_payouts WHERE id = ?1",
+            [id.to_string()],
+        )
+        .map_err(map_sql_err)?;
+        Ok(())
     }
 }

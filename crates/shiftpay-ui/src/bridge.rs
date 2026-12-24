@@ -23,7 +23,7 @@ impl Default for AppInfoDto {
     fn default() -> Self {
         Self {
             version_name: env!("CARGO_PKG_VERSION").to_string(),
-            version_code: 5,
+            version_code: 6,
             developer: "Xezar".to_string(),
             github_url: GITHUB_REPO_URL.to_string(),
             releases_url: GITHUB_RELEASES_URL.to_string(),
@@ -201,6 +201,46 @@ fn call_android_bridge_0(method: &str) -> Option<String> {
     res.as_string()
 }
 
+pub fn save_excel_file(filename: &str, base64_content: &str) {
+    if call_android_bridge_2("saveExcelFile", filename, base64_content).is_some() {
+        return;
+    }
+    trigger_browser_download(filename, base64_content);
+}
+
+pub fn share_excel_file(filename: &str, base64_content: &str) {
+    if call_android_bridge_2("shareExcelFile", filename, base64_content).is_some() {
+        return;
+    }
+    trigger_browser_download(filename, base64_content);
+}
+
+fn call_android_bridge_2(method: &str, arg1: &str, arg2: &str) -> Option<()> {
+    let window = web_sys::window()?;
+    let bridge = Reflect::get(&window, &JsValue::from_str("ShiftPayBridge")).ok()?;
+    if bridge.is_undefined() || bridge.is_null() {
+        return None;
+    }
+    let fn_val = Reflect::get(&bridge, &JsValue::from_str(method)).ok()?;
+    let func = fn_val.dyn_into::<Function>().ok()?;
+    let _ = func
+        .call2(&bridge, &JsValue::from_str(arg1), &JsValue::from_str(arg2))
+        .ok()?;
+    Some(())
+}
+
+fn trigger_browser_download(filename: &str, base64_content: &str) {
+    let func = Function::new_with_args(
+        "filename,b64",
+        "var bin=atob(b64);var arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++){arr[i]=bin.charCodeAt(i);}var blob=new Blob([arr],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},1000);",
+    );
+    let _ = func.call2(
+        &JsValue::NULL,
+        &JsValue::from_str(filename),
+        &JsValue::from_str(base64_content),
+    );
+}
+
 fn call_android_bridge_1(method: &str, arg: &str) -> Option<()> {
     let window = web_sys::window()?;
     let bridge = Reflect::get(&window, &JsValue::from_str("ShiftPayBridge")).ok()?;
@@ -237,7 +277,7 @@ fn dispatch_wasm_preview(req: &IpcRequest) -> IpcResponse {
         None => InMemoryRepositories::new(),
     };
 
-    let service = AppService::new(&repos, &repos, &repos, &repos);
+    let service = AppService::new(&repos, &repos, &repos, &repos, &repos);
     let resp = service.dispatch(req.clone());
 
     if let Some(storage) = storage {

@@ -2,6 +2,7 @@ pub mod audit;
 pub mod calculator;
 pub mod error;
 pub mod money;
+pub mod payout;
 pub mod profile;
 pub mod repositories;
 pub mod settings;

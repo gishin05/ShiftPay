@@ -23,7 +23,7 @@ impl Default for AppInfoDto {
     fn default() -> Self {
         Self {
             version_name: env!("CARGO_PKG_VERSION").to_string(),
-            version_code: 6,
+            version_code: 7,
             developer: "Xezar".to_string(),
             github_url: GITHUB_REPO_URL.to_string(),
             releases_url: GITHUB_RELEASES_URL.to_string(),

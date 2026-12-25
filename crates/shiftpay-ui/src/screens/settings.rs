@@ -320,6 +320,16 @@ pub fn SettingsScreen(
                             DoodleBadge { label: "Current".to_string(), tone: "mint".to_string() }
                         }
                         ul { style: "margin: 0; padding-left: 18px; font-size: 13px; font-weight: 700; line-height: 1.5;",
+                            li { "Streamlined Pay Check with a Calendar-icon custom date filter." }
+                            li { "Added upper-right 3-dots icon-only menu on Paycheck Breakdown (Mark as Paid, Save Excel, Share Excel)." }
+                            li { "Simplified offline .xlsx export to show only shift records and the TOTAL row." }
+                            li { "Grouped Shift Ledger into collapsible Month & Year dropdowns." }
+                        }
+                    }
+
+                    div { class: "sp-changelog-box sp-stack",
+                        strong { style: "font-size: 14px;", "v0.4.0" }
+                        ul { style: "margin: 0; padding-left: 18px; font-size: 13px; font-weight: 700; line-height: 1.5;",
                             li { "Added Pay Check date & cutoff filters (All Unpaid, 1st–15th, 16th–End, This Week, This Month, Custom Dates)." }
                             li { "Added 100% offline Excel (.xlsx) Paycheck Slip export & share with itemized shifts and totals." }
                             li { "Added Mark as Paid workflow, Paid History tab, shift edit/delete locks, and Unmark Paid." }
